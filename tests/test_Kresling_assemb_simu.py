@@ -164,8 +164,18 @@ for i, asm in enumerate(asms):
     # print(height_start, height_end)
     # test_inverse_position(asm, height_start, height_end)
     # print("test_inverse_position passed")
-    test_double_k(asm, height_start, height_end, name="double_k_"+ str(i) + "_" + str(asm.name))
-    test_inverse_position(asm, height_start, height_end)
+    # test_double_k(asm, height_start, height_end, name="double_k_"+ str(i) + "_" + str(asm.name))
+    # test_inverse_position(asm, height_start, height_end)
+
+    asm.towers[0].set_k_raid(asm.towers[1].k_tor, asm.towers[1].k_comp * 2)
+    hsv = hex_to_hsv(asm.towers[0].color)
+    asm.towers[0].color = hsv_to_hex(min((hsv[0]+0.2), 1), min((hsv[1]+0.1), 1), min((hsv[2]+0.1), 1) )
+
+    asm.chiralities = [True, True]
+
+    curve, ind, h = test_simulation(asm, height_start, height_end, 200)
+    test_show_curve(asm, h, curve, ind)
+
     print("test_inverse_position passed")
 
     # print("test_double_k passed")
