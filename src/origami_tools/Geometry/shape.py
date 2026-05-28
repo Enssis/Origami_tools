@@ -116,7 +116,7 @@ class Shape():
         z = np.array(self.points[:][2])
         return (x, y, z)
     
-    def show(self, ax = None, show = False):
+    def show(self, ax = None, show = True):
         """Show the surface."""
         nb_pts = len(self)
         if self.dimension == 2:

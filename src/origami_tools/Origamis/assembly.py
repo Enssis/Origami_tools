@@ -21,27 +21,13 @@ ORIGAMI_DIR_PATH = get_origami_dir()
 class TDKAssembly:
 
     ## ------- CREATION OF THE ASSEMBLY -------
-    def __init__(self, towers : list[TDK], chiralities : list[bool] = [False], inversed : list[bool] = [False], name : str =""):
+    def __init__(self, towers : list[TDK], name : str =""):
         """
         chiralities : if the tower turn clockwise or anticlockwise
         inversed : if the tower is inversed (up and down are swapped for the 3D view)
         """
 
         self.towers = towers
-        self.chiralities = chiralities
-        self.inversed = inversed
-        
-        # Verification of the list givens
-        if len(towers) != len(chiralities):
-            if len(chiralities) == 1:
-                self.chiralities = chiralities * len(towers)
-            else:
-                raise ValueError("The number of towers must be equal to the number of chiralities or 1")
-        if len(towers) != len(inversed):
-            if len(inversed) == 1:
-                self.inversed = inversed * len(towers)
-            else:
-                raise ValueError("The number of towers must be equal to the number of inversed or 1")
         
         # nomination of the assembly
         if name =="":
@@ -51,7 +37,7 @@ class TDKAssembly:
             self.name += "n" + (str(n) if all(tower.n == n for tower in towers) else "diff") + "_"
             for i, tower in enumerate(towers):
                 self.name += f"h{int(tower.h1*100)/100}-{int(tower.h2*100)/100}_r{tower.r}"
-                self.name += "C" if self.chiralities[i] else "A"
+                self.name += "C" if tower.chiral else "A"
                 if i != len(towers) - 1:
                     self.name += "_"
         else :
@@ -64,16 +50,12 @@ class TDKAssembly:
     @staticmethod
     def from_dict(d):
         towers = [TDK.from_dict(tower_d) for tower_d in d["towers"]]
-        chiralities = d["chiralities"]
-        inversed = d["inversed"]
-        return TDKAssembly(towers, chiralities, inversed, d["name"])
+        return TDKAssembly(towers, d["name"])
 
     # function to copy a TDKAssembly
     def copy(self):
         towers = [tower.copy() for tower in self.towers]
-        chiralities = self.chiralities.copy()
-        inversed = self.inversed.copy()
-        return TDKAssembly(towers, chiralities, inversed, self.name + "_copy")
+        return TDKAssembly(towers, self.name + "_copy")
 
     # function to load a TDKAssembly from a json file, the json file must be a dict with the name of the assembly as key and the dict of the assembly as value
     @staticmethod
@@ -95,7 +77,7 @@ class TDKAssembly:
 
     # Representation functions
     def __str__(self) -> str:
-        return f"TDKAssembly with {len(self.towers)} towers, chiralities : {self.chiralities}, inversed : {self.inversed} , name : {self.name}. \n Towers : \n" + "\n".join([str(tower) for tower in self.towers])
+        return f"TDKAssembly with {len(self.towers)} towers, name : {self.name}. \n Towers : \n" + "\n".join([str(tower) for tower in self.towers])
     
     def __repr__(self) -> str:
         return self.__str__()
@@ -107,10 +89,34 @@ class TDKAssembly:
     def as_dict(self):
         return {
             "name": self.name,
-            "towers": [tower.as_dict() for tower in self.towers],
-            "chiralities": self.chiralities,
-            "inversed": self.inversed
+            "towers": [tower.as_dict() for tower in self.towers]
         }
+
+    def as_csv(self, save = True, path = "", overwrite = False):
+        if save:
+            if path == "":
+                path = ORIGAMI_DIR_PATH + "saved_multi_towers.csv"
+            if not os.path.exists(path):
+                raise FileNotFoundError(f"Le path {path} n'existe pas")
+            if not path.endswith(".csv"):
+                raise ValueError(f"Le path {path} n'est pas un fichier csv")
+
+        # create the header of the csv file
+        header = "index,l,b,r,n,m,h1,h2,k_c,k_t,c"
+
+        # create the line of the csv file
+        lines = ""
+        for i, tower in enumerate(self.towers):
+            lines += f"{i},{tower.l},{tower.b},{tower.r},{tower.n},{tower.m},{tower.h1},{tower.h2},{tower.k_comp},{tower.k_tor},{tower.chiral}\n"
+    
+        # write the csv file
+        if os.path.exists(path) and not overwrite and save:
+            with open(path, "w") as f:
+                f.write(header)
+                f.write(lines)
+        else :
+            print(header)
+            print(lines)
 
 
     # save the assembly in a json file, the json file is a dict with the name of the assembly as key and the dict of the assembly as value
@@ -159,12 +165,9 @@ class TDKAssembly:
             else:
                 phi = phi_rep[i]
 
-            tower_volume = tower.create_volume(h, phi, constr_type, fold_pc, ep, decal, ep_tot, side, h_constr, rotation if not self.inversed[i] else rotation  - phi + np.pi / tower.n , self.chiralities[i])
-            sens = -1 if self.chiralities[i] else 1
-            if self.inversed[i]:
-                tower_volume.rotate(np.pi, Point(0, 0, height + h/2), Vec(1, 0, 0))
-            rotation += (phi + np.pi / tower.n) * sens
-            tower_volume.translate(Vec(0, 0, height if not self.inversed[i] else -height))
+            tower_volume = tower.create_volume(h, phi, constr_type, fold_pc, ep, decal, ep_tot, side, h_constr, rotation)
+            rotation += (phi + np.pi / tower.n)
+            tower_volume.translate(Vec(0, 0, height))
             height += h
             volumes.append(tower_volume)
 
@@ -230,6 +233,7 @@ class TDKAssembly:
             if save_name == "":
                 save_name = self.name
             plt.savefig(save_path + f"{save_name}.svg")
+            print(f"Saved {save_name}.svg in {save_path}")
 
         plt.show()  
 
@@ -239,21 +243,21 @@ class TDKAssembly:
         """pos : list of booleans of size n, 1 for high position, 0 for low position"""
         if len(pos) != len(self.towers):
             raise ValueError("The number of positions must be equal to the number of towers")
-        sens = np.array([-1.0 if chiral else 1.0 for chiral in self.chiralities])
+        sens = np.array([-1.0 if tower.chiral else 1.0 for tower in self.towers])
         return [tower.phi_2 if pos[i] else tower.phi_1 for i, tower in enumerate(self.towers)] * sens
 
     def phis_full_extended(self):
-        sens = np.array([-1.0 if chiral else 1.0 for chiral in self.chiralities])
+        sens = np.array([-1.0 if tower.chiral else 1.0 for tower in self.towers])
         return [tower.phi_2 for tower in self.towers] * sens
 
     def phis_full_contracted(self):
-        sens = np.array([-1.0 if chiral else 1.0 for chiral in self.chiralities])
+        sens = np.array([-1.0 if tower.chiral else 1.0 for tower in self.towers])
         return [tower.phi_1 for tower in self.towers] * sens
 
     def min_phi_stable(self):
         phi = 0
         for i, tower in enumerate(self.towers):
-            if self.chiralities[i]:
+            if tower.chiral:
                 phi -= tower.phi_1
             else:
                 phi += tower.phi_2  
@@ -262,7 +266,7 @@ class TDKAssembly:
     def max_phi_stable(self):
         phi = 0
         for i, tower in enumerate(self.towers):
-            if self.chiralities[i]:
+            if tower.chiral:
                 phi -= tower.phi_2
             else:
                 phi += tower.phi_1  
@@ -348,11 +352,12 @@ class TDKAssembly:
         U_tot = 0
 
         # exponential param to avoid h <= 0 in the minimization
-        a = 1
-        b = 1
+        # a = 0
+        # b = 1
+        # exp_val = a * np.exp(-b * h)
 
         for i, h in enumerate(hs):
-            U_tot += minimize_scalar(lambda phi : self.towers[i].U(phi, h) + a * np.exp(-b * h), self.towers[i].phi(h), bounds=(0, 2 * np.pi)).fun # type: ignore
+            U_tot += minimize_scalar(lambda phi : self.towers[i].U(phi, h), self.towers[i].phi(h), bounds=(0, 2 * np.pi)).fun # type: ignore
         return U_tot
 
     def U_phi_tot(self, x, phi_tot):
@@ -365,7 +370,7 @@ class TDKAssembly:
 
 
 
-    def show_tower_movement(self, x_ax, curve, segments : list[list[Number]] | None = None, start_ind=0, save=False, path="", name="", animated=True, rotation = True, camera_pos_3D = [45, 0, 5], height3Dgraph = 2, **organisation):
+    def show_tower_movement(self, x_ax, curve, segments : list[list[Number]] | None = None, start_ind=0, save=False, path="", name="", animated=True, rotation = True, camera_pos_3D = [45, 0, 5], height3Dgraph = 2, show_stability = False, **organisation):
         """curve : list of (phis, hs) for each point of the curve;
             organisation : pos in the window of the graph wanted. Possibles graphs : energy, kinematic, force, raideur, assemb3D, angle, height
         
@@ -397,7 +402,7 @@ class TDKAssembly:
 
         # -------------------- Values Initialisation ------------------- 
         # sens for the movement of the towers, if chiral, the movement is inverted
-        sens = np.array([-1.0 if chiral else 1.0 for chiral in self.chiralities])
+        sens = np.array([-1.0 if tower.chiral else 1.0 for tower in self.towers])
         ordened_curve = np.concatenate((curve[-start_ind:], curve[:-start_ind])) if start_ind != 0 else np.array(curve)
 
         if segments is not None:
@@ -409,15 +414,15 @@ class TDKAssembly:
         x_ax = rad2deg(np.array(x_ax)) if rotation else np.array(x_ax)
 
         graph_infos = {
-            "energy" : {"ylabel" : r"$U(\varphi, h_{num}(\varphi))$" if rotation else r"$U(\varphi_{num}(h), h)$", "title" : "Energy of the system", "function" : lambda x, y : self.U(x * sens, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "energy" : {"ylabel" : r"$U(\varphi)$" if rotation else r"$U(h)$", "title" : "Energy of the system", "function" : lambda x, y : self.U(x * sens, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
             
-            "kinematic" : {"ylabel" : r"$\varphi_{total}$ (deg)" if not rotation else r"$h_{total}$ (mm)", "title" : f"Relation {"$h(\\varphi)$" if rotation else "$\\varphi(h)$"} of the system", "function" : lambda x, y : sum(y) if rotation else sum(x), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "kinematic" : {"ylabel" : r"$\varphi_{total}$ (rad)" if not rotation else r"$h_{total}$ (mm)", "title" : f"Relation {"$h(\\varphi)$" if rotation else "$\\varphi(h)$"} of the system", "function" : lambda x, y : sum(y) if rotation else sum(x), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
 
-            "force" : {"ylabel" : r"$\frac{dU}{dh}(\varphi, h_{num}(\varphi))$" if rotation else r"$\frac{dU}{dh}(\varphi_{num}(h), h)$", "title" : "Force of the system", "function" : lambda x, y : self.dU_dphi(x * sens, y) if rotation else self.dU_dh(x, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "force" : {"ylabel" : r"$\frac{dU}{d\varphi}(\varphi)$" if rotation else r"$\frac{dU}{dh}(h)$", "title" : "Force of the system", "function" : lambda x, y : self.dU_dphi(x * sens, y) if rotation else self.dU_dh(x, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
 
-            "stiffness" : {"ylabel" : r"$\frac{d^2U}{dh^2}(\varphi, h_{num}(\varphi))$" if rotation else r"$\frac{d^2U}{dh^2}(\varphi_{num}(h), h)$", "title" : "Stiffness of the system", "function" : lambda x, y : self.d2U_dphi2(x * sens, y) if rotation else self.d2U_dh2(x, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "stiffness" : {"ylabel" : r"$\frac{d^2U}{dh^2}(\varphi, h_{num}(\varphi))$" if rotation else r"$\frac{d^2U}{dh^2}(h)$", "title" : "Stiffness of the system", "function" : lambda x, y : self.d2U_dphi2(x * sens, y) if rotation else self.d2U_dh2(x, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
 
-            "angle" : {"ylabel" : r"$\varphi$ (deg)", "title" : "Angle of the towers", "function" : [(lambda i : (lambda x, y : x[i]))(j) for j in range(len(self.towers))] , "multi_line" : True, "colors": [[hsv_to_hex(hex_to_hsv(tower.color)[0], 1, color_value) for color_value in color_values] for tower in self.towers], "arrows" : False},
+            "angle" : {"ylabel" : r"$\varphi$ (deg)", "title" : "Angle of the towers", "function" : [(lambda i : (lambda x, y : rad2deg(x[i])))(j) for j in range(len(self.towers))] , "multi_line" : True, "colors": [[hsv_to_hex(hex_to_hsv(tower.color)[0], 1, color_value) for color_value in color_values] for tower in self.towers], "arrows" : False},
 
             "height" : {"ylabel" : r"$h$ (mm)", "title" : "Height of the towers", "function" : [(lambda i : (lambda x, y : y[i]))(j) for j in range(len(self.towers))] , "multi_line" : True, "colors": [[hsv_to_hex(hex_to_hsv(tower.color)[0], 1, color_value) for color_value in color_values] for tower in self.towers], "arrows" : False},
         }
@@ -430,6 +435,32 @@ class TDKAssembly:
         points = {}
 
         fig = plt.figure(figsize=(ncol * 5, min(nrow * 4, 12)), dpi=100)
+
+        # Stability points
+        stability_points = []
+        if show_stability:
+            force_fun = lambda x, y : self.dU_dphi(x * sens, y) if rotation else self.dU_dh(x, y)
+            F_curve = [force_fun(ordened_curve[i][0], ordened_curve[i][1]) for i in range(len(x_ax))]
+            previous_val = F_curve[0]
+            for i in range(1, len(F_curve)):
+                current_val = F_curve[i]
+                [phi1, h1] = ordened_curve[i-1]
+                [phi2, h2] = ordened_curve[i]
+                phi1 = sum(phi1)
+                h1 = sum(h1)
+                phi2 = sum(phi2)
+                h2 = sum(h2)
+                val_change = (current_val - previous_val)
+                h_change = h2 - h1
+                if current_val * previous_val < 0 and current_val * h_change > previous_val * h_change:
+                    print(f"current_val : {current_val}, previous_val : {previous_val}, val_change : {val_change}")
+                    print(f"phi1 : {rad2deg(phi1)}, h1 : {h1}, phi2 : {rad2deg(phi2)}, h2 : {h2}, h_change : {h_change}")
+                    h0 = h_change/val_change * (-previous_val) + h1
+                    phi0 = (phi2-phi1)/val_change * (-previous_val) + phi1
+                    stability_points.append((phi0, h0))
+                previous_val = current_val
+
+
 
         # -------------------- Graph with the 3D representation of the tower -------------------------
         if assemb3D:
@@ -499,6 +530,11 @@ class TDKAssembly:
                     line = axes[graph].plot(x_ax, y, color=graph_infos[graph]["colors"][0], label=graph)
                     if graph_infos[graph]["arrows"]:
                         add_arrow_to_line2D(axes[graph], line, arrow_locs=[0.11, 0.21, 0.31, 0.41, 0.61, 0.71, 0.81, 0.91], arrowsize=1.5)
+                if show_stability:
+                    y = [graph_infos[graph]["function"](stability_points[i][0] * sens, stability_points[i][1]) for i in range(len(stability_points))]
+                    x = [stability_points[i][0] * sens if rotation else stability_points[i][1] for i in range(len(stability_points))]
+                    axes[graph].plot(x, y, "kx", label="Stability points")
+
         
 
 
@@ -576,7 +612,8 @@ class TDKAssembly:
                 anim.save(path + f"animation_{name}.gif", writer='pillow', fps=20) # type: ignore
                 print(f"Saved animation to {path + f'animation_{name}.gif'}")
             else :
-                plt.savefig(path + f"animation_{name}.svg") # type: ignore
+                animate(0)
+                plt.savefig(path + f"img_{name}.svg") # type: ignore
                 print(f"Saved graph to {path + f'animation_{name}.svg'}")
             plt.close()
             plt.clf()
@@ -587,7 +624,7 @@ class TDKAssembly:
 
     def movement3D_rot(self, phi, start_pos : list[Number] | None = None):
         # phi = np.linspace(self.min_phi_stable() - deg2rad(10), self.max_phi_stable() + deg2rad(10), 100)
-        sens = np.array([-1.0 if chiral else 1.0 for chiral in self.chiralities])
+        sens = np.array([-1.0 if tower.chiral else 1.0 for tower in self.towers])
         # chiral_plus = sum(sens)
         # start = [tower.phi_1 if chiral else tower.phi_2 for tower, chiral in zip(self.towers, self.chiralities)]
         
@@ -632,7 +669,7 @@ class TDKAssembly:
         # ---------- initialisation ----------
 
         # create an array of 1 and -1 depending on the chirality of the towers
-        sens = np.array([-1.0 if chiral else 1.0 for chiral in self.chiralities])
+        sens = np.array([-1.0 if tower.chiral else 1.0 for tower in self.towers])
 
         # initial position for the optimization, if not given as argument, we take the fully extended position for all the towers
         if start_pos is None:
@@ -658,7 +695,9 @@ class TDKAssembly:
         for h_i in h:
 
             # If there are only 2 towers, we can use a minimisation for a function with one variable, otherwise, we need to use a minimisation for more than one variable and we need to add a constraint to ensure that the sum of the heights of the towers is equal to h_i
-            if len(self.towers) == 2:
+            if len(self.towers) == 1:
+                start = []
+            elif len(self.towers) == 2:
                 # start = [minimize_scalar(lambda x : self.U_simp_h(h_i, [x]), start, bounds=(0, self.towers[1].b)).x] # type: ignore
                 start = [min_search(start[0], lambda x : self.U_simp_h(h_i, [x]), tol = 1e-8, eps=1e-5)]
             else:

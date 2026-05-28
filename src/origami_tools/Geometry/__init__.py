@@ -10,7 +10,8 @@ def merge_close_points(points, tol=1e-6):
 
 # application du theoreme d'Al-Kashi
 def alkashi(ac, bc, c):
-	return np.sqrt(ac**2 + bc**2 - 2 * ac * bc * np.cos(c))
+    """Calculate the length of the side opposite to angle c in a triangle with sides ac and bc."""
+    return np.sqrt(ac**2 + bc**2 - 2 * ac * bc * np.cos(c))
 
 # application du theoreme d'alkashi pour trouver l'angle
 def alkashi_angle(ac, bc, ab):

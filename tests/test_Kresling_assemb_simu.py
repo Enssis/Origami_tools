@@ -1,7 +1,7 @@
 __name__ = "origami_tools.test.test_energy"
 
 # from ..Origamis import TDK, MultiStoriesKresling 
-from origami_tools.Origamis import TDK, MultiStoriesKresling 
+from origami_tools.Origamis import TDK, TDKAssembly 
 from origami_tools.Utils import hex_to_hsv, hsv_to_hex
 import numpy as np
 
@@ -53,7 +53,7 @@ def test_random_tower(show_3D = False, r=None, n=None, m=None, dh=None, dphi=Non
 
 def test_assembly(tdks, show_3D=False):
     # Create a MultiStoriesKresling with the given towers and check that the towers are correctly assigned and that the 3D representation can be shown if requested
-    tdk_ex = MultiStoriesKresling(tdks)
+    tdk_ex = TDKAssembly(tdks)
     assert tdk_ex is not None
     assert len(tdk_ex.towers) == 2
     assert tdk_ex.towers[0] == tdks[0]
@@ -71,7 +71,7 @@ def test_extreme_heights(tdk_ex):
     assert abs(height_start - sum([tdk.h2 for tdk in tdk_ex.towers])) < 1e-5
     return height_start, height_end
 
-def test_simulation(tdk_ex : MultiStoriesKresling, height_start, height_end, nb_pts=200):
+def test_simulation(tdk_ex : TDKAssembly, height_start, height_end, nb_pts=200):
     # Simulate the movement of the MultiStoriesKresling from the maximum height to the minimum height and check that the curve is correctly computed and that the heights of the towers at each point of the curve are correct
     from ..Utils import multi_point_linspace, min_search, adam_optimize, deriv_fun # pyright: ignore[reportMissingImports]
     h = multi_point_linspace([height_start, height_end, height_start], nb_pts)
@@ -86,7 +86,7 @@ def test_simulation(tdk_ex : MultiStoriesKresling, height_start, height_end, nb_
 
 def test_inverse_position(tdk_ex, height_start, height_end, nb_pts=200):
     # Check that the inverse position function of the MultiStoriesKresling correctly computes the heights of the towers for a given point of the curve and that the computed heights are correct
-    tdk_ex_inv = MultiStoriesKresling(list(reversed(tdk_ex.towers)))
+    tdk_ex_inv = TDKAssembly(list(reversed(tdk_ex.towers)))
     for i in range(len(tdk_ex_inv.towers)):
         assert tdk_ex_inv.towers[i] == tdk_ex.towers[len(tdk_ex.towers) - 1 - i]
     curve_inv, ind_inv, h_iv = test_simulation(tdk_ex_inv, height_start, height_end, nb_pts)
@@ -110,12 +110,12 @@ def create_batch_random(n_tow, n_ass, show=False):
     random_towers = [test_random_tower(False, 20, 8,dphi=np.pi/4, seed=rng_seed + i) for i in range(n_tow)]
     tdk_assembleds = []
     for i in range(n_ass):
-        tdk_assembleds.append(MultiStoriesKresling(list(reversed([random_towers[rng_gen.integers(0, len(random_towers))], random_towers[rng_gen.integers(0, len(random_towers))]])), inversed=[True, False]))
+        tdk_assembleds.append(TDKAssembly(list(reversed([random_towers[rng_gen.integers(0, len(random_towers))], random_towers[rng_gen.integers(0, len(random_towers))]]))))
         if show:
             tdk_assembleds[i].show_3D()
     return tdk_assembleds
 
-def test_double_k(tdk_ex : MultiStoriesKresling, height_start, height_end, nb_pts=200, name=""):
+def test_double_k(tdk_ex : TDKAssembly, height_start, height_end, nb_pts=200, name=""):
     # Check that the inverse position function of the MultiStoriesKresling correctly computes the heights of the towers for a given point of the curve and that the computed heights are correct
     tdk_ex.towers[0].set_k_raid(tdk_ex.towers[1].k_tor, tdk_ex.towers[1].k_comp * 2)
     hsv = hex_to_hsv(tdk_ex.towers[0].color)
@@ -171,7 +171,7 @@ for i, asm in enumerate(asms):
     hsv = hex_to_hsv(asm.towers[0].color)
     asm.towers[0].color = hsv_to_hex(min((hsv[0]+0.2), 1), min((hsv[1]+0.1), 1), min((hsv[2]+0.1), 1) )
 
-    asm.chiralities = [True, True]
+    # asm.chiralities = [True, True]
 
     curve, ind, h = test_simulation(asm, height_start, height_end, 200)
     test_show_curve(asm, h, curve, ind)

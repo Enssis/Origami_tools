@@ -453,6 +453,26 @@ class Rectangle(Surface):
         """Convert the rectangle to a polygon."""
         corners = self.get_corners()
         return Polygon(corners, n_points=4)
+    
+    def show(self, ax = None, show = False, fill = False, color = "blue"):
+        """Show the surface."""
+        pts = self.get_corners() + [self[0]]  # Close the rectangle
+        x = [p[0] for p in pts]
+        y = [p[1] for p in pts]
+        if ax is None:
+            if fill:
+                plt.fill(x, y, color=color)
+            else:
+                plt.plot(x, y, color=color)
+        else:
+            if fill:
+                ax.fill(x, y, color=color)
+            else:
+                ax.plot(x, y, color=color)
+        if show:
+            plt.show()
+        else :
+            return ax
 
 @dataclass
 class Polygon(Surface):
@@ -700,11 +720,22 @@ class RegularPolygon(Polygon):
         else :
             if plane is None:
                 raise ValueError("Plane must be specified for 3D polygons")
-            points.append(Vec.from_2points(center, plane.point).normalize() * radius + center)
-            rot = plane.normal.to_roation_matrix(rotation)
+            normal = plane.normal.normalize()
+            if normal[2] != 0:
+                direct = Vec(1, 1, (normal[0] + normal[1])/normal[2]).normalize()
+            elif normal[1] != 0:
+                direct = Vec(1, (normal[0] + normal[2])/normal[1], 1).normalize()
+            elif normal[0] != 0:
+                direct = Vec((normal[1] + normal[2])/normal[0], 1, 1).normalize()
+            else:
+                raise ValueError("Invalid plane normal vector")
+            rot = plane.normal.to_roation_matrix(angle)
+            print(rot)
             for i in range(n_points):
-                points.append(np.dot(rot, points[-1] - center) + center)
-        
+                direct = np.dot(rot, direct)
+                points.append(Point.from_list(direct * radius + center))
+                # points.append(Point.from_list(np.dot(rot, points[-1] - center) + center))
+            # print(points)
         return cls(points, n_points, plane, radius, rotation)
     
 

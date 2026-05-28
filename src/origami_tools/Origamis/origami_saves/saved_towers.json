@@ -11,7 +11,9 @@
         "r_p": 61.40941373800134,
         "nb_stable": 2,
         "m": 1.0,
-        "color": "#65e7f8"
+        "color": "#65e7f8",
+        "inversed" : false,
+        "chiral" : false
     },
     "tdk_p20": {
         "n": 8,
@@ -25,7 +27,9 @@
         "r_p": 70.0,
         "nb_stable": 2,
         "m": 1.0,
-        "color": "#65e7f8"
+        "color": "#65e7f8",
+        "inversed" : false,
+        "chiral" : false
     },
     "tdk_p20_m08": {
         "n": 8,
@@ -38,6 +42,8 @@
         "a": 30.614674589207183,
         "r_p": 60.52806582885104,
         "nb_stable": 2,
-        "color": "#f030d0"
+        "color": "#f030d0",
+        "inversed" : false,
+        "chiral" : false
     }
 }

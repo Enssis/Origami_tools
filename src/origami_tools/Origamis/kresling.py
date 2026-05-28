@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import numpy as np
 import os
 import json
@@ -7,10 +7,11 @@ from matplotlib.animation import FuncAnimation
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from matplotlib.patches import Patch
 from scipy.optimize import minimize, minimize_scalar 
+from scipy.differentiate import derivative
 
 from ..Geometry import *
 from ..Utils._types import Number
-from ..Utils import rad2deg, deg2rad, rgb_vals_to_hex
+from ..Utils import rad2deg, deg2rad, rgb_vals_to_hex, deriv_fun
 from .. import get_origami_dir
 from ..Pattern import Pattern, base_flap_pattern
 from ..LaserParams import ParamList
@@ -64,8 +65,8 @@ class TDK:
     color : str = "cyan"
     inversed : bool = False
     chiral : bool = False
-    k_comp : Number = 1
-    k_tor : Number = 0.0000178 * 0.6
+    k_comp : list[Number] = field(default_factory=list)
+    k_tor : list[Number] = field(default_factory=list)
     U_raid = [general_U_rot, general_U_trac]
     dU_raid = [general_dU_rot, general_dU_trac]
     d2U_raid = [general_d2U_rot, general_d2U_trac]
@@ -85,8 +86,15 @@ class TDK:
         if self.r_p == 0:
             self.r_p = self.b * np.sin(alkashi_angle(self.a, self.b, self.l))
 
+        if self.k_tor == []:
+            self.k_tor = [0.0000178 * 0.6]
+        
+        if self.k_comp == []:
+            self.k_comp = [1]
+
         if self.color == "cyan":
-            self.color = rgb_vals_to_hex((np.random.randint(0, 255), np.random.randint(0, 255), np.random.randint(0, 255)))
+            rng_gen = np.random.default_rng(hash(self.name) % (2**32))
+            self.color = rgb_vals_to_hex((int(rng_gen.integers(0, 255)), int(rng_gen.integers(0, 255)), int(rng_gen.integers(0, 255))))
         temp_acos = np.arccos((self.l**2 - self.b**2)/(4*self.m*self.r**2*np.sin(np.pi/self.n)))
         self.phi_1 = np.pi/2 + temp_acos
         self.phi_2 = np.pi/2 - temp_acos
@@ -185,7 +193,7 @@ class TDK:
         :param d: dictionary with the parameters of the tower
         :return: Kresling tower
         """
-        return cls(d["n"], d["l"], d["b"], d["r"], d["h1"], d["h2"], d["m"], d["a"], d["r_p"], d["nb_stable"], name, d["color"]) 
+        return cls(d["n"], d["l"], d["b"], d["r"], d["h1"], d["h2"], d["m"], d["a"], d["r_p"], d["nb_stable"], name, d["color"], d["inversed"], d["chiral"]) 
 
 
     @classmethod
@@ -238,7 +246,7 @@ class TDK:
     def copy(self):
         return TDK(self.n, self.l, self.b, self.r, self.h1, self.h2, self.m, self.a, self.r_p, self.nb_stable, self.name + "_copy", self.color, self.inversed, self.chiral, self.k_comp, self.k_tor)
 
-    def set_k_raid(self, k_tor, k_comp):
+    def set_k_raid(self, k_tor : list[Number] = [0.0000178 * 0.6], k_comp : list[Number] = [1]):
         self.k_tor = k_tor
         self.k_comp = k_comp
 
@@ -341,7 +349,9 @@ class TDK:
             "a": self.a,
             "r_p": self.r_p,
             "nb_stable": self.nb_stable, 
-            "color": self.color
+            "color": self.color,
+            "inversed": self.inversed,
+            "chiral": self.chiral,
         }
 
     # sauvegarde la tour dans un fichier
@@ -404,15 +414,28 @@ class TDK:
             towers = json.load(f)
             return towers.keys()
 
-    ## TODO : add m    
-    def surface(self):
-        l = self.a * (self.n - 1) + np.sqrt(self.l**2 - self.r_p**2) 
-        return f"{self.r_p} * {l} = {self.r_p * l} mm²"
 
+    def area(self):
+        if self.m == 1:
+            l = self.a * (self.n - 1) + np.sqrt(self.l**2 - self.r_p**2) 
+            return f"{self.r_p} * {l} = {self.r_p * l} mm²"
+
+        def aire_triangle(a,b,c):
+            s = (a + b + c) / 2
+            return np.sqrt(s * (s - a) * (s - b) * (s - c))
+        a1 = aire_triangle(self.l, self.a, self.b)
+        a2 = aire_triangle(self.l, self.a * self.m, self.b)
+        return f"{self.n} * {a1} + {a2} = {self.n * (a1 + a2)} mm²"
 
 
     
     # ------------- calcul des angles des plis montagnes, vallees et rho et des longueurs instantanées des plis -------------- 
+
+    def dphi_num(self, h):
+        return deriv_fun(lambda h : self.phi_num(h))(h)
+    
+    def d2phi_num(self, h):
+        return 0
 
 
     # =============== l =============== 
@@ -420,13 +443,19 @@ class TDK:
         gamma = np.pi / self.n
         return np.sqrt(self.r**2 * (self.m**2 + 1 - 2*self.m*np.cos(gamma + phi)) + h**2)
 
-    def deriv_l_h(self, phi, h):
-        return h / self.l_dep(phi, h)
-    
-    def d2_l_h2(self, phi, h):
+    def deriv_l_h(self, phi, dphi, h):
+        gamma = np.pi / self.n
+        # return h / self.l_dep(phi, h)
+        return (dphi * self.r**2 * self.m * np.sin(gamma + phi)+ h) / (self.l_dep(phi, h))
+
+
+    def d2_l_h2(self, phi, dphi, d2phi, h):
         gamma = np.pi / self.n
         a = self.r**2 * (self.m**2 + 1 - 2*self.m*np.cos(gamma + phi))
-        return a / (a + h**2)**(3/2)
+        da = 2 * self.m * self.r**2 * np.sin(gamma + phi) * dphi
+        d2a = 2 * self.m * self.r **2 * (d2phi * np.sin(gamma + phi) + dphi ** 2 * np.cos(gamma + phi))
+        # return a / (a + h**2)**(3/2)
+        return (2* (a + h**2) * (d2a + 2) - (da + 2 * h) ** 2) / (2 * (a + h**2)**(3/2))
     
     def deriv_l_phi(self, phi, h):
         gamma = np.pi / self.n
@@ -438,8 +467,11 @@ class TDK:
         gamma = np.pi / self.n
         return np.sqrt(self.r**2 * (self.m**2 + 1 - 2*self.m*np.cos(gamma - phi)) + h**2)
 
-    def deriv_b_h(self, phi, h):
-        return h / self.b_dep(phi, h)
+    def deriv_b_h(self, phi, dphi, h):
+        # return h / self.b_dep(phi, h)
+        gamma = np.pi / self.n
+        return (-dphi * self.r**2 * self.m * np.sin(gamma - phi)+ h) / (self.l_dep(phi, h))
+    
     
     def d2_b_h2(self, phi, h):
         gamma = np.pi / self.n
@@ -460,6 +492,7 @@ class TDK:
         return np.arccos(-rcos/(np.sqrt(h**2 + rcos**2)))
     
     def deriv_theta_a_h(self, phi, h):
+        return deriv_fun(lambda h : self.theta_a(phi, h))(h)
         gamma = np.pi/self.n
         rcospg = self.r * (self.m * np.cos(phi)-np.cos(gamma))
         return -rcospg / (h**2 + rcospg**2)
@@ -468,7 +501,7 @@ class TDK:
     def d2_theta_a_h2(self, phi, h):
         gamma = np.pi/self.n
         rcospg = self.r * (self.m * np.cos(phi)-np.cos(gamma))
-        return - 2 * h * rcospg / (h**2 + rcospg**2)**2
+        return 2 * h * rcospg / (h**2 + rcospg**2)**2
 
     def deriv_theta_a_phi(self, phi, h):
         gamma = np.pi/self.n
@@ -486,6 +519,7 @@ class TDK:
         return np.arccos(rcos/(np.sqrt(h**2 + rcos**2)))
     
     def deriv_theta_ah_h(self, phi, h):
+        return deriv_fun(lambda h : self.theta_ah(phi, h))(h)
         gamma = np.pi/self.n
         rcosgp = self.r * (self.m * np.cos(gamma)-np.cos(phi))
         return rcosgp / (h**2 + rcosgp**2)
@@ -512,7 +546,7 @@ class TDK:
         h2 = h**2
         A = -(h2*np.cos(phi + gamma) + rmgamma * rmphi)/(np.sqrt((h2 + rmgamma**2)*(h2 + rmphi**2)))
         # if A < -1 or A > 1:
-        #     print("No solution for theta_b, returning 0 or pi for phi =", rad2deg(phi), "and h =", h, self.name, "h1 =", self.h1, "h2 =", self.h2)
+        #     print("No solution for theta_b, returning 0 or pi for phi =", rad2deg(phi), "and h =", h, self.name, "h1 =", self.h1, "h2 =", self.h2, "A =", A)
         #     if A < -1:
         #         return 0
         #     else:
@@ -520,6 +554,7 @@ class TDK:
         return np.arccos(A) * np.sign(np.sin(phi + gamma))
 
     def deriv_theta_b_h(self, phi, h):
+        return deriv_fun(lambda h : self.theta_b(phi, h))(h)
         gamma = np.pi/self.n
         cp = np.cos(phi)
         cg = np.cos(gamma)
@@ -573,7 +608,7 @@ class TDK:
 
         b2_b1_2 = b2 - b1**2
         C2 = 1/(2 * b2 * np.sqrt(b2_b1_2))
-        C2_deriv = (b2_deriv / b2 + 0.5 * (b2_deriv - 2 * b1 * b1_deriv) / b2_b1_2) * C2
+        C2_deriv = -(b2_deriv / b2 + 0.5 * (b2_deriv - 2 * b1 * b1_deriv) / b2_b1_2) * C2
 
         return C1_deriv * C2 + C1 * C2_deriv
 
@@ -616,9 +651,16 @@ class TDK:
         rmphi = self.r * (self.m * np.cos(phi)-np.cos(gamma))
         h2 = h**2
         A = -(h2*np.cos(phi - gamma) + rmgamma * rmphi)/(np.sqrt((h2 + rmgamma**2)*(h2 + rmphi**2)))
+        # if A < -1 or A > 1:
+        #     print("No solution for theta_l, returning 0 or pi for phi =", rad2deg(phi), "and h =", h, self.name, "h1 =", self.h1, "h2 =", self.h2, "A =", A)
+        #     if A < -1:
+        #         return 0
+        #     else:
+        #         return np.pi
         return (np.arccos(A)-np.pi) * np.sign(np.sin(phi - gamma)) + np.pi
 
     def deriv_theta_l_h(self, phi, h):
+        return deriv_fun(lambda h : self.theta_l(phi, h))(h)
         gamma = np.pi/self.n
         cp = np.cos(phi)
         cg = np.cos(gamma)
@@ -673,7 +715,7 @@ class TDK:
 
         b2_b1_2 = b2 - b1**2
         C2 = 1/(2 * b2 * np.sqrt(b2_b1_2))
-        C2_deriv = (b2_deriv / b2 + 0.5 * (b2_deriv - 2 * b1 * b1_deriv) / b2_b1_2) * C2
+        C2_deriv = -(b2_deriv / b2 + 0.5 * (b2_deriv - 2 * b1 * b1_deriv) / b2_b1_2) * C2
 
         return C1_deriv * C2 + C1 * C2_deriv
 
@@ -682,50 +724,65 @@ class TDK:
 
     #----------- Energy and forces --------------
 
-    # def U_tot(tdk, phi, h, U_t, U_r):
-    #     dl = tdk.l_dep(phi, h) - tdk.l
-    #     db = tdk.b_dep(phi, h) - tdk.b
-    #     dtheta_a = tdk.theta_a(phi, h) - np.pi/2
-    #     dtheta_ah = tdk.theta_ah(phi, h) - np.pi/2
-    #     dtheta_b = tdk.theta_b(phi, h) - np.pi
-    #     dtheta_l = tdk.theta_l(phi, h) - np.pi
-    #     n = tdk.n
-    #     return n * (U_t(dl) / tdk.l + U_t(db) / tdk.b + U_r(dtheta_a) * tdk.a + U_r(dtheta_ah) * tdk.a * tdk.m + U_r(dtheta_b) * tdk.b + U_r(dtheta_l) * tdk.l)
-
     def U(self, phi, h):
-        dl = self.l_dep(phi, h) - self.l
-        db = self.b_dep(phi, h) - self.b
-        dtheta_a = np.pi/2 - self.theta_a(phi, h)
-        dtheta_ah = np.pi/2 - self.theta_ah(phi, h) 
-        dtheta_b = np.pi - self.theta_b(phi, h) 
-        dtheta_l = np.pi - self.theta_l(phi, h) 
-        n = self.n
-        # print(f"dl : {dl}, db : {db}, dtheta_a : {dtheta_a}, dtheta_ah : {dtheta_ah}, dtheta_b : {dtheta_b}, dtheta_l : {dtheta_l}")
         U_r = self.U_raid[0](self.k_tor)
         U_t = self.U_raid[1](self.k_comp)
 
+        # def torsion_energy(theta, dtheta, theta_coll = deg2rad(30)):
+        #     k_coll = 1000 * self.k_tor
+        #     # k_coll = 22/650
+        #     if abs(theta) > theta_coll:
+        #         return U_r(dtheta)
+        #     else:
+        #         # print(f"Collision detected for theta = {rad2deg(theta)} degrees, adding collision energy")
+        #         return U_r(dtheta) + 1/4* k_coll * (abs(theta) - theta_coll)**4
 
-        return n * (U_t(dl) / self.l + U_t(db) / self.b + U_r(dtheta_a) * self.a + U_r(dtheta_ah) * self.a * self.m + U_r(dtheta_b) * self.b + U_r(dtheta_l) * self.l)
+        l = self.l_dep(phi, h)
+        b = self.b_dep(phi, h) 
+        theta_a = self.theta_a(phi, h)
+        theta_ah = self.theta_ah(phi, h)
+        theta_b = self.theta_b(phi, h)
+        theta_l = self.theta_l(phi, h)
+
+        theta_crit = deg2rad(28)
+        # dtheta_a = np.pi/2 - theta_a
+        # dtheta_ah = np.pi/2 - theta_ah 
+        # dtheta_b = np.pi - theta_b 
+        # dtheta_l = np.pi - theta_l 
+        n = self.n
+        # print(f"dl : {dl}, db : {db}, dtheta_a : {dtheta_a}, dtheta_ah : {dtheta_ah}, dtheta_b : {dtheta_b}, dtheta_l : {dtheta_l}")
+
+
+        return n * (U_t(l, self.l) + U_t(b, self.b) + U_r(theta_a, [np.pi/2, theta_crit]) * self.a + U_r(theta_ah, [np.pi/2, theta_crit]) * self.a * self.m + U_r(theta_b,[np.pi /4, theta_crit]) * self.b + U_r(theta_l, [np.pi /4, theta_crit]) * self.l) # type: ignore
 
     def deriv_U_h(self, phi, h):
 
+        return deriv_fun(lambda h : self.U(phi, h))(h)
+
+        dphi = self.dphi_num(h)
+
         dl = self.l_dep(phi, h) - self.l
-        dl_dh = self.deriv_l_h(phi, h)
+        dl_dh = self.deriv_l_h(phi, dphi, h)
         db = self.b_dep(phi, h) - self.b
-        db_dh = self.deriv_b_h(phi, h)
-        dth_a = np.pi/2 - self.theta_a(phi, h)
+        db_dh = self.deriv_b_h(phi,dphi, h)
+        
+        theta_a = self.theta_a(phi, h)
         dth_a_dh = self.deriv_theta_a_h(phi, h)
-        dth_ah = np.pi/2 - self.theta_ah(phi, h)
+        
+        theta_ah = self.theta_ah(phi, h)
         dth_ah_dh = self.deriv_theta_ah_h(phi, h)
-        dth_b = np.pi - self.theta_b(phi, h)
+        
+        theta_b = self.theta_b(phi, h)
         dth_b_dh = self.deriv_theta_b_h(phi, h)
-        dth_l = np.pi - self.theta_l(phi, h)
+        
+        theta_l = self.theta_l(phi, h)
         dth_l_dh = self.deriv_theta_l_h(phi, h)
 
         n = self.n
         dU_r = self.dU_raid[0](self.k_tor)
         dU_t = self.dU_raid[1](self.k_comp)
-        return n * (dU_t(dl, dl_dh) / self.l + dU_t(db, db_dh) / self.b - dU_r(dth_a, dth_a_dh) * self.a - dU_r(dth_ah, dth_ah_dh) * self.a * self.m - dU_r(dth_b, dth_b_dh) * self.b - dU_r(dth_l, dth_l_dh) * self.l)
+
+        return n * (dU_t(dl, dl_dh) / self.l + dU_t(db, db_dh) / self.b + dU_r(theta_a, dth_a_dh, [np.pi/2, deg2rad(15)]) * self.a + dU_r(theta_ah, dth_ah_dh, [np.pi/2, deg2rad(15)]) * self.a * self.m + dU_r(theta_b, dth_b_dh, [np.pi, deg2rad(15)]) * self.b + dU_r(theta_l, dth_l_dh, [np.pi, deg2rad(15)]) * self.l)
 
 
     def deriv_U_phi(self, phi, h):
@@ -742,40 +799,42 @@ class TDK:
 
     def d2_U_h2(self, phi, h):
         n = self.n
-        d2U_t = self.d2U_raid[1](self.k_comp)
-        d2U_r = self.d2U_raid[0](self.k_tor)
+        d2U_c = self.d2U_raid[1](self.k_comp)
+        d2U_t = self.d2U_raid[0](self.k_tor)
     
+        dphi = self.dphi_num(h)
+
 
         dl = self.l_dep(phi, h) - self.l
-        dl_dh = self.deriv_l_h(phi, h)
-        dl_d2h2 = self.d2_l_h2(phi, h)
-        d2U_l = d2U_t(dl, dl_dh, dl_d2h2)
+        dl_dh = self.deriv_l_h(phi, dphi, h)
+        dl_d2h2 = self.d2_l_h2(phi,dphi, 0, h)
+        d2U_l = d2U_c(dl, dl_dh, dl_d2h2)
 
 
         db = self.b_dep(phi, h) - self.b
-        db_dh = self.deriv_b_h(phi, h)
+        db_dh = self.deriv_b_h(phi, dphi, h)
         db_d2h2 = self.d2_b_h2(phi, h)
-        d2U_b = d2U_t(db, db_dh, db_d2h2)
+        d2U_b = d2U_c(db, db_dh, db_d2h2)
 
         dth_a = np.pi/2 - self.theta_a(phi, h)
         dth_a_dh = self.deriv_theta_a_h(phi, h)
         dth_a_d2h2 = self.d2_theta_a_h2(phi, h)
-        d2U_tha = d2U_r(dth_a, dth_a_dh, dth_a_d2h2)
+        d2U_tha = d2U_t(dth_a, dth_a_dh, dth_a_d2h2)
 
         dth_ah = np.pi/2 - self.theta_ah(phi, h)
         dth_ah_dh = self.deriv_theta_ah_h(phi, h)
         dth_ah_d2h2 = self.d2_theta_ah_h2(phi, h)
-        d2U_thah = d2U_r(dth_ah, dth_ah_dh, dth_ah_d2h2)
+        d2U_thah = d2U_t(dth_ah, dth_ah_dh, dth_ah_d2h2)
 
         dth_b = np.pi - self.theta_b(phi, h)
         dth_b_dh = self.deriv_theta_b_h(phi, h)
         dth_b_d2h2 = self.d2_theta_b_h2(phi, h)
-        d2U_thb = d2U_r(dth_b, dth_b_dh, dth_b_d2h2)
+        d2U_thb = d2U_t(dth_b, dth_b_dh, dth_b_d2h2)
 
         dth_l = np.pi - self.theta_l(phi, h)
         dth_l_dh = self.deriv_theta_l_h(phi, h)
         dth_l_d2h2 = self.d2_theta_l_h2(phi, h)
-        d2U_thl = d2U_r(dth_l, dth_l_dh, dth_l_d2h2)
+        d2U_thl = d2U_t(dth_l, dth_l_dh, dth_l_d2h2)
 
         return n * (d2U_l / self.l + d2U_b / self.b - d2U_tha * self.a - d2U_thah * self.a * self.m - d2U_thb * self.b - d2U_thl * self.l)
 
@@ -810,21 +869,40 @@ class TDK:
 
     def show_graph(self, type : str, height_abscisse = True):
         y_label = ""
+        if height_abscisse:
+            x_values = np.linspace(0.1, self.b*0.9, 100)
+        else:
+            x_values = np.linspace(0, np.pi, 100)
+
+        curve = self.find_curve(x_values , rotation=not height_abscisse)
+        
         if type == "energy":
             y_label = "U"
-            if height_abscisse:
-                x_values = np.linspace(0, self.b, 100)
-            else:
-                x_values = np.linspace(0, np.pi, 100)
 
-            curve = self.find_curve(x_values , rotation=not height_abscisse)
-            
             plt.plot(x_values if height_abscisse else rad2deg(x_values), self.U(curve[:, 0], curve[:, 1]))
             plt.xlabel("phi (rad)" if not height_abscisse else "h (mm)")
-            plt.ylabel(y_label)
             plt.title(f"Energy curve for {self.name}")
-            plt.grid()
-            plt.show()
+        elif type == "force":
+            y_label = "dU/dh" if height_abscisse else "dU/dphi"
+
+            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 0], curve[i, 1]) for i in range(len(curve))] if height_abscisse else self.deriv_U_phi(curve[:, 0], curve[:, 1]))
+            plt.xlabel("phi (rad)" if not height_abscisse else "h (mm)")
+            plt.title(f"Force curve for {self.name}")
+        elif type == "stiffness":
+            y_label = "d2U/dh2"
+
+            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.d2_U_h2(curve[i, 0], curve[i, 1]) for i in range(len(curve))])
+            plt.xlabel("phi (rad)" if not height_abscisse else "h (mm)")
+            plt.title(f"Stiffness curve for {self.name}")
+        elif type == "kinematics":
+            y_label = "phi (rad)" if height_abscisse else "h (mm)"
+
+            plt.plot(x_values if height_abscisse else rad2deg(x_values), curve[:, 0] if height_abscisse else curve[:, 1])
+            plt.xlabel("h (mm)" if height_abscisse else "phi (rad)")
+            plt.title(f"Kinematics curve for {self.name}")
+        plt.ylabel(y_label)
+        plt.grid()
+        plt.show()
 
 
 
@@ -833,12 +911,12 @@ class TDK:
 
     ## TODO : add m
     def angle_pli_montagne(self, h):
-        pin = np.pi / self.n
-        n_N = np.array([self.a * h, 0, -self.a * self.r * (np.cos(self.phi(h)) - np.cos(pin))])
+        gamma = np.pi / self.n
+        n_P = np.array([-self.a * h, 0, self.a * self.r * (self.m * np.cos(self.phi(h)) - np.cos(gamma))])
 
-        n_P = 2 * self.r * np.sin(pin) * np.array([-h * np.cos(self.phi(h) + pin), -h * np.sin(self.phi(h) + pin), self.r * (np.cos(pin) - np.cos(self.phi(h)))])
+        n_Q = self.a * self.m * np.array([-h * np.cos(self.phi(h) + gamma), -h * np.sin(self.phi(h) + gamma), self.r * (np.cos(gamma) - np.cos(self.phi(h)))])
 
-        return np.arccos(np.dot(n_N, n_P) / (np.linalg.norm(n_N) * np.linalg.norm(n_P)))
+        return np.arccos(np.dot(n_Q, n_P) / (np.linalg.norm(n_Q) * np.linalg.norm(n_P)))
     
 
     ## TODO : add m
@@ -877,14 +955,13 @@ class TDK:
         
         return np.pi - np.arccos(np.dot(n_P, n_Q) / (np.linalg.norm(n_Q) * np.linalg.norm(n_P)))
 
-    ## TODO : add m
     def angle_pli_rho(self, h):
-        pin = np.pi / self.n
+        gamma = np.pi / self.n
 
-        n_N = np.array([self.a * h, 0, -self.a * self.r * (np.cos(self.phi(h)) - np.cos(pin))])
+        n_P = np.array([-self.a * h, 0, self.a * self.r * (self.m * np.cos(self.phi(h)) - np.cos(gamma))])
 
-        n_B = np.array([0, 0, 1])
-        return np.arccos(np.dot(n_N, n_B) / (np.linalg.norm(n_N) * np.linalg.norm(n_B)))
+        n_T = np.array([0, 0, 1])
+        return np.arccos(np.dot(n_P, n_T) / (np.linalg.norm(n_P) * np.linalg.norm(n_T)))
 
     ## TODO : add m
     def delta_b(self, phi):
@@ -1231,19 +1308,19 @@ class TDK:
         self.patron.show() # type: ignore
 
     ## TODO : add m for certains 
-    def create_3D(self, h_rep : Number | None = None, phi_rep : Number | None = None, type : int = 0, fold_pc : Number = 100, ep_tot : Number = 0, side : int=0, h_constr : Number | None = None, e_pp = 0.5, rotation : Number = 0, chiral : bool = False):
+    def create_3D(self, h_rep : Number | None = None, phi_rep : Number | None = None, type : int = 0, fold_pc : Number = 100, ep_tot : Number = 0, side : int=0, h_constr : Number | None = None, e_pp = 0.5, rotation : Number = 0):
         """
         type :
             0 => les plis ne sont pas des bonnes longuers (utilisation de phi)
             1 => le panneau n'est pas déformé (utilisation de rho)
             2 => le panneau est déformé comme 1 (utilisation des plis vallés / montagnes) 
-            3 => l et b ne sont pas reliés au sommet V (TODO)
         fold_pc : pourcentage de pliage (pour le type 2)
         h_rep : hauteur de la tour représentée 
         h_constr : hauteur de la tour pour laquelle on calcule les plis 
         side : 0 => pas d'asymetrie, 1 => asymetrie montagne, 2 => asymetrie vallee
         ep_tot : epaisseur pour le calcul (e)
         """
+
         # ------ Value initialisation -----
         if h_rep is None:
             h_rep = self.h1
@@ -1255,22 +1332,28 @@ class TDK:
             phi = self.phi(h_rep)
         else:
             phi = phi_rep
-        x0 = self.r * np.cos(gamma)
 
+        if self.chiral:
+            gamma = -gamma
+            phi = -phi
 
+        r = self.r * self.m if self.inversed else self.r
+        m = 1 / self.m if self.inversed else self.m 
+
+        x0 = r * np.cos(gamma)
 
         # ----- Calculates vertices of firsts panels ABC and BCD  -----
-        A = Point(x0, - self.r * np.sin(gamma), 0)
-        B = Point(x0, self.r * np.sin(gamma), 0)
+        A = Point(x0, - r * np.sin(gamma), 0)
+        B = Point(x0, r * np.sin(gamma), 0)
         if type == 1:
-            rho = self.angle_pli_rho(h_rep) # TODO : add m
+            rho = self.theta_a(phi_rep, h_rep)
             C = Point(x0 - self.r_p * np.cos(rho), self.a / 2 + np.sqrt(self.b ** 2 - self.r_p **2), self.r_p * np.sin(rho))
         else :
-            C = Point(self.r * np.cos(phi) * self.m, self.r * np.sin(phi) * self.m, h_rep) 
+            C = Point(r * np.cos(phi) * m, r * np.sin(phi) * m, h_rep) 
         if type == 2:
             D = C.copy()
             D.translate(self.m * Vec.from_2points(A, B))
-            angle_m_pc = (np.pi - self.angle_pli_montagne(h_rep)) * fold_pc / 100
+            angle_m_pc = (np.pi - self.theta_b(phi_rep, h_rep)) * fold_pc / 100
             D.rotate(angle_m_pc, C, Vec.from_2points(B, C))
         else :
             D = C.rotate(2 * gamma, Point(0, 0, 0), Vec(0, 0, 1))
@@ -1281,8 +1364,8 @@ class TDK:
         # Calculation with angles between panels
         if type == 2:
             verts = [Polygon([A,B,C]), Polygon([B,C,D])]
-            angle_m_pc = (np.pi - self.angle_pli_montagne(h_rep)) * fold_pc / 100
-            angle_v_pc = (np.pi - self.angle_pli_vallee(h_rep)) * fold_pc / 100
+            angle_m_pc = (np.pi - self.theta_b(phi_rep, h_rep)) * fold_pc / 100
+            angle_v_pc = (np.pi - self.theta_l(phi_rep, h_rep)) * fold_pc / 100
 
             # TODO !!
             for i in range(self.n - 1):
@@ -1304,8 +1387,8 @@ class TDK:
 
                 verts.append(n_poly_P)
             if side != 0 and ep_tot != 0:
-                angle_m = self.angle_pli_montagne(h_constr)
-                angle_v = self.angle_pli_vallee(h_constr)
+                angle_m = self.theta_b(phi_rep, h_rep)
+                angle_v = self.theta_l(phi_rep, h_rep)
                 # angle_rho = self.angle_pli_rho(h)
                 d_mont = ep_tot / np.tan(angle_m/2) if side == 1 else 0
                 d_val = ep_tot / np.tan(angle_v/2) if side == 2 else 0
@@ -1316,10 +1399,9 @@ class TDK:
             verts = []
 
             # if asymetrie, offset the panel to reduce it's size
-            # TODO for m
             if side != 0 and ep_tot != 0:
-                angle_m = self.angle_pli_montagne(h_constr)
-                angle_v = self.angle_pli_vallee(h_constr)
+                angle_m = self.theta_b(phi_rep, h_rep)
+                angle_v = self.theta_l(phi_rep, h_rep)
 
                 d_mont = ep_tot / np.tan(angle_m/2) if side == 1 else 0
                 d_val = ep_tot / np.tan(angle_v/2) if side == 2 else 0
@@ -1357,9 +1439,9 @@ class TDK:
                 D = D.transform(mat_rot)
                 verts.append(Polygon([B2, C2, D]))
             
-        if chiral:
-            for pol in verts:
-                pol = pol.mirror(Plane(Point(0, 0, 0), Vec(0, 1, 0)))
+        # if chiral:
+        #     for pol in verts:
+        #         pol = pol.mirror(Plane(Point(0, 0, 0), Vec(0, 1, 0)))
         if rotation != 0:
             for pol in verts:
                 pol = pol.rotate(rotation, Point(0, 0, 0), Vec(0, 0, 1))
@@ -1367,7 +1449,7 @@ class TDK:
         return verts  
 
 
-    def create_volume(self, h_rep : Number | None = None, phi_rep : Number | None = None, constr_type : int =0, fold_pc : Number =100, ep : Number =0, decal : Number=0, ep_tot : Number =0, side : int =0, h_constr : Number | None = None, rotation : Number = 0, chiral : bool = False):
+    def create_volume(self, h_rep : Number | None = None, phi_rep : Number | None = None, constr_type : int =0, fold_pc : Number =100, ep : Number =0, decal : Number=0, ep_tot : Number =0, side : int =0, h_constr : Number | None = None, rotation : Number = 0):
         
         if h_rep is None:
             h_rep = self.h1
@@ -1380,7 +1462,7 @@ class TDK:
 
         # print(f"Creating volume with h_rep : {h_rep}, phi_rep : {phi_rep}, constr_type : {constr_type}, fold_pc : {fold_pc}, ep : {ep}, decal : {decal}, ep_tot : {ep_tot}, side : {side}, h_constr : {h_constr}, flat : {flat}, rotation : {rotation}, chiral : {chiral}")
 
-        verts = self.create_3D(h_rep, phi_rep, constr_type, fold_pc, ep_tot - ep, side, h_constr, ep, rotation, chiral)
+        verts = self.create_3D(h_rep, phi_rep, constr_type, fold_pc, ep_tot - ep, side, h_constr, ep, rotation)
 
         # Add thickness to the volume
         if ep == 0:
@@ -1401,7 +1483,7 @@ class TDK:
         return volume
 
 
-    def show_3D(self, h : Number | None = None, phi : Number | None = None, constr_type=0, fold_pc=100, ep=0.0, show_circles=False, recreate = True, camera_pos= [45, 0, 25], rotation : Number= 0, translation : Number = 0, chiral : bool = False, ax = None, show = True, inversed : bool = False):
+    def show_3D(self, h : Number | None = None, phi : Number | None = None, constr_type=0, fold_pc=100, ep=0.0, show_circles=False, recreate = True, camera_pos= [45, 0, 25], rotation : Number= 0, translation : Number = 0, ax = None, show = True):
         """
         type : 
             O => les plis ne sont pas des bonnes longuers (utilisation de phi)
@@ -1415,9 +1497,7 @@ class TDK:
             h = self.h2
 
         if self.volume is None or recreate:
-            self.volume = self.create_volume(h, phi, constr_type, fold_pc, ep, rotation=rotation, chiral=chiral)
-            if inversed:
-                self.volume.rotate(np.pi, Point(0, 0, h/2), Vec(0, 1, 0))
+            self.volume = self.create_volume(h, phi, constr_type, fold_pc, ep, rotation=rotation)
         
         if translation != 0:
             self.volume.translate(Vec(0, 0, translation))
