@@ -1,7 +1,25 @@
-mistune < 1.0.0
-myst-parser
-sphinx-copybutton
-sphinx-tabs
-sphinx_rtd_theme
-sphinx-design
-sphinx_autodoc_typehints
+# mistune < 1.0.0
+# myst-parser
+# sphinx-copybutton
+# sphinx-tabs
+# sphinx_rtd_theme
+# sphinx-design
+# sphinx_autodoc_typehints
+
+# Sphinx and its dependencies
+Sphinx>=7.0.0
+
+# Required for parsing pyproject.toml (Python < 3.11)
+tomli>=2.0.0
+
+# Theme
+pydata-sphinx-theme>=0.13.0
+
+# Extensions
+sphinx-copybutton>=0.5.0
+sphinx-design>=0.5.0
+sphinxcontrib-plantuml>=0.25  # Required for graphviz support in Sphinx
+graphviz>=0.20.0  # Required for sphinx.ext.graphviz
+
+# Optional: For intersphinx (cross-referencing other docs like NumPy)
+sphinxcontrib-httpdomain>=1.8.0
