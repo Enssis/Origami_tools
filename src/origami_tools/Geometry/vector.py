@@ -10,7 +10,26 @@ if TYPE_CHECKING:
     from .plane import Plane
 @dataclass
 class Vec(list):
-    """ A class representing a vector in 2D or 3D space. """
+    """ A class representing a vector in 2D or 3D space. 
+    
+    Parameters
+    ----------
+    
+    x : float | int
+        The x component of the vector.
+    y : float | int
+        The y component of the vector.
+    z : float | int | None, optional
+        The z component of the vector (default is None, which means the vector is in 2D).
+    dimension : int, optional
+        The dimension of the vector (default is 2, but it will be set to 3 if z is not None).
+    
+    Raises    
+    ------
+    ValueError
+        If the length of the input list is not 2 or 3.
+
+    """
     x : float | int
     y : float | int
     z : float | int | None = None
@@ -18,6 +37,13 @@ class Vec(list):
 
     @classmethod
     def from_2points(cls, p1 : Group | 'Vec', p2 : Group | 'Vec'):
+        """Create a vector from two points.
+        
+        :param p1: Starting point.
+        :param p2: End point.
+
+        :returns: The vector from point p1 to point p2.
+        """
         if len(p1) != len(p2):
             raise ValueError("p1 and p2 must have the same length")
         if len(p1) == 2:
@@ -38,14 +64,22 @@ class Vec(list):
             raise ValueError("Vector must have length 2 or 3")
     
     @classmethod
-    def from_angle(cls, angle : float | int, length : float | int = 1):
+    def from_angle(cls, angle : float | int, length : float | int = 1, deg = False):
         """Create a 2D vector from an angle and a length."""
+        if deg:
+            angle = np.radians(angle)
         return cls(length * np.cos(angle), length * np.sin(angle))
 
     def __post_init__(self):
         if self.z is not None:
             self.dimension = 3
         super().__init__([self.x, self.y, self.z] if self.z is not None else [self.x, self.y])
+
+    def __str__(self):
+        if self.dimension == 2:
+            return f"Vec({self[0]:.{3}f}, {self[1]:.{3}f})"
+        else:
+            return f"Vec({self[0]:.{3}f}, {self[1]:.{3}f}, {self[2]:.{3}f})"
 
     def __neg__(self):
         if self.dimension == 2:
@@ -183,14 +217,19 @@ class Vec(list):
             return True
         return not self.__eq__(other)
 
-    def project(self, other : 'Vec'):
-        """Project the vector onto another vector."""
+
+    def project_val(self, other : 'Vec'):
+        """Calculate the scalar projection of the vector onto another vector."""
         if not isinstance(other, Vec):
             raise TypeError("Expected a Vec object")
         if self.dimension != other.dimension:
             raise ValueError("Vectors must have the same dimension")
         u_norm = other.normalize()
-        return np.dot(self, u_norm) * other
+        return np.dot(self, u_norm)
+
+    def project(self, other : 'Vec'):
+        """Project the vector onto another vector."""
+        return self.project_val(other) * other
 
     def transform(self, mat : Group):
         """Transform the vector using a transformation matrix."""
@@ -205,7 +244,7 @@ class Vec(list):
         transformed_vect = np.dot(mat, vect)
         return type(self).from_list(transformed_vect[:self.dimension])
 
-    def to_roation_matrix(self, angle : Number):
+    def to_roation_matrix(self, angle : float | int):
         """Create a rotation matrix for a given angle around a vector."""
         v = self.normalize()
         cos_angle = np.cos(angle)
@@ -216,7 +255,7 @@ class Vec(list):
                         [uz * ux * (1 - cos_angle) - uy * sin_angle, uz * uy * (1 - cos_angle) + ux * sin_angle, cos_angle + uz**2 * (1 - cos_angle)]])
 
 
-    def rotate(self, angle : Number, point : Group | 'Vec' | None = None, axis : Group | 'Vec' | None = None, deg = False):
+    def rotate(self, angle : float | int, point : Group | 'Vec' | None = None, axis : Group | 'Vec' | None = None, deg = False):
         """Rotate the coordinate system by a given angle (in radians) around a given axis."""
         if point is None:
             if self.dimension == 2:
@@ -282,7 +321,7 @@ class Vec(list):
         if self.dimension == 3:
             self[2] = v[2] + self[2]
 
-    def show(self, ax = None, show = False):
+    def show(self, ax = None, show = True):
         """Show the point."""
         if self.dimension == 2:
             if ax is None:
@@ -300,11 +339,42 @@ class Vec(list):
 
 
 class Point(Vec):
-    """ A class representing a Point in 2D or 3D space. """
+    """ A class representing a Point in 2D or 3D space. 
+    
+    Is a subclass of :class:`Vec`, but with the addition of homogeneous coordinates, which allows for easier transformations.
+    """
 
     @classmethod
     def from_homogeneous(cls, v : Group):
-        """Create a point from homogeneous coordinates."""
+        """Create a point from homogeneous coordinates.
+        
+        The relation between homogeneous coordinates and Cartesian coordinates is given by:
+        
+        - For 2D points: (x, y) = (X / W, Y / W)
+        - For 3D points: (x, y, z) = (X / W, Y / W, Z / W)
+
+        Parameters
+        ----------
+        v : list or tuple
+            The homogeneous coordinates of the point. Must have length 3 for 2D points and length 4 for 3D points.
+        
+        Returns
+        -------
+        Point
+            The point corresponding to the homogeneous coordinates.
+        
+        Raises
+        ------
+        ValueError
+            If the length of the input list is not 3 or 4, or if the last coordinate is zero.
+
+        Example
+        -------
+        >>> p = Point.from_homogeneous([2, 4, 2])
+        >>> print(p)
+        Point(1.0, 2.0)
+        
+        """
         if len(v) not in (3, 4):
             raise ValueError(f"Homogeneous coordinates must have length 3 or 4, not {len(v)}")
         if v[-1] == 0:

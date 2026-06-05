@@ -123,7 +123,6 @@ class Shape():
             if ax is None:
                 plt.plot([self[i % nb_pts][0] for i in range(nb_pts + 1)], [self[i % nb_pts][1] for i in range(nb_pts + 1)])
             else :
-                fig, ax = plt.subplots()
                 ax.plot([self[i % nb_pts][0] for i in range(nb_pts + 1)], [self[i % nb_pts][1] for i in range(nb_pts + 1)])
         else:
             if ax is None:

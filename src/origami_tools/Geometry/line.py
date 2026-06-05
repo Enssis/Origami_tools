@@ -5,15 +5,22 @@ from . import skewm
 
 @dataclass
 class Line(Shape):
-    """ A class representing a line defined by two points. """
+    """ A class representing a line defined by two points.
+    
+    dash_ratio * dash_length is the length of the visible part of the dash
+    """
     dashed : bool = False
     dash_length : float = 6
     dash_ratio : float = 0.5
         
     def __init__(self, point1 : Point, point2 : Point, dashed : bool = False, dash_length : float = 6, dash_ratio : float = 0.5):
+        """Initialize the line with two points.
+        dash_ratio * dash_length is the length of the visible part of the dash
+        """
         super().__init__([point1, point2])
-        if self.dimension != point1.dimension or self.dimension != point2.dimension:
-            raise ValueError("Points must have the same dimension")
+        self.dashed = dashed
+        self.dash_length = dash_length
+        self.dash_ratio = dash_ratio
 
     def __str__(self):
         if self.dimension == 2:

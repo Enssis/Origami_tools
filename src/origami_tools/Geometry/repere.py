@@ -99,11 +99,12 @@ class Repere():
         if self.dimension != other.dimension:
             raise ValueError("Repere dimensions must match")
 
-        vec_mat = np.vstack([self.axis[0], self.axis[1], self.axis[2]]) if self.dimension == 3 else np.hstack([self.axis[0], self.axis[1]])
-        vec_mat2 = np.vstack([other.axis[0], other.axis[1], other.axis[2]]) if other.dimension == 3 else np.hstack([other.axis[0], other.axis[1]])
+        vec_mat = np.vstack([self.axis[0], self.axis[1], self.axis[2]]) if self.dimension == 3 else np.vstack([self.axis[0], self.axis[1]])
+        vec_mat2 = np.vstack([other.axis[0], other.axis[1], other.axis[2]]) if other.dimension == 3 else np.vstack([other.axis[0], other.axis[1]])
         return vec_mat @ np.linalg.inv(vec_mat2)
     
     def transformation_mat(self, repere = None):
+        """Calculate the transformation matrix to transform from the current repere to another repere."""
         if repere is None:
             repere = Repere.base(self.dimension)
 

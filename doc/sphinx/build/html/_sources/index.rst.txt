@@ -3,19 +3,28 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to origami_tools's Documentation!  
-=========================================  
+###########################
+Origami Tools documentation
+###########################
 
 .. toctree::  
-   :maxdepth: 2  
-   :caption: Contents:  
+   :maxdepth: 1
+   :hidden:  
 
-   api/modules
-   quick_start/index
+   User Guide <user/index>
+   API Reference <api/index>
+   Quick Start <user/quickstart>
+   Research <research/index>
+   Lexique <lexique/index>
 
-Indices and tables  
-==================  
 
-* :ref:`genindex`  
-* :ref:`modindex`  
-* :ref:`search`  
+**Version** : |version|
+
+The aim of this library is to provide a set of tools for the design, simulation and analysis of origami structures. It is developed in Python and is open-source.
+
+
+This project is developed during the PhD of Druart Mateo at `ICube Laboratory`_, University of Strasbourg, France. 
+
+
+.. _ICube Laboratory: https://icube.unistra.fr/en/
+

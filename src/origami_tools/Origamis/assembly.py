@@ -370,7 +370,7 @@ class TDKAssembly:
 
 
 
-    def show_tower_movement(self, x_ax, curve, segments : list[list[Number]] | None = None, start_ind=0, save=False, path="", name="", animated=True, rotation = True, camera_pos_3D = [45, 0, 5], height3Dgraph = 2, show_stability = False, **organisation):
+    def show_tower_movement(self, x_ax, curve, segments : list[list[Number]] | None = None, start_ind=0, save=False, path="", name="", animated=True, rotation = True, camera_pos_3D = [45, 0, 5], height3Dgraph = 2, show_stability = False, show_arrows = False, hue=270, c_value=[1], dpi=100, time=10, **organisation):
         """curve : list of (phis, hs) for each point of the curve;
             organisation : pos in the window of the graph wanted. Possibles graphs : energy, kinematic, force, raideur, assemb3D, angle, height
         
@@ -408,19 +408,19 @@ class TDKAssembly:
         if segments is not None:
             color_values = [0.6 + 0.4 *i / (len(segments) - 1) for i in range(len(segments))]
         else :
-            color_values = [1]
+            color_values = [c_value]
 
         x_label = r"$\varphi_{total}$ (deg)" if rotation else r"$h_{total}$ (mm)"
         x_ax = rad2deg(np.array(x_ax)) if rotation else np.array(x_ax)
 
         graph_infos = {
-            "energy" : {"ylabel" : r"$U(\varphi)$" if rotation else r"$U(h)$", "title" : "Energy of the system", "function" : lambda x, y : self.U(x * sens, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "energy" : {"ylabel" : r"$U(\varphi)$" if rotation else r"$U(h)$", "title" : "Energy of the system", "function" : lambda x, y : self.U(x * sens, y), "multi_line" : False, "colors": [hsv_to_hex(hue/360, 1, color_value) for color_value in color_values], "arrows" : True},
             
-            "kinematic" : {"ylabel" : r"$\varphi_{total}$ (rad)" if not rotation else r"$h_{total}$ (mm)", "title" : f"Relation {"$h(\\varphi)$" if rotation else "$\\varphi(h)$"} of the system", "function" : lambda x, y : sum(y) if rotation else sum(x), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "kinematic" : {"ylabel" : r"$\varphi_{total}$ (rad)" if not rotation else r"$h_{total}$ (mm)", "title" : f"Relation {"$h(\\varphi)$" if rotation else "$\\varphi(h)$"} of the system", "function" : lambda x, y : sum(y) if rotation else sum(x), "multi_line" : False, "colors": [hsv_to_hex(hue/360, 1, color_value) for color_value in color_values], "arrows" : True},
 
-            "force" : {"ylabel" : r"$\frac{dU}{d\varphi}(\varphi)$" if rotation else r"$\frac{dU}{dh}(h)$", "title" : "Force of the system", "function" : lambda x, y : self.dU_dphi(x * sens, y) if rotation else self.dU_dh(x, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "force" : {"ylabel" : r"$\frac{dU}{d\varphi}(\varphi)$" if rotation else r"$\frac{dU}{dh}(h)$", "title" : "Force of the system", "function" : lambda x, y : self.dU_dphi(x * sens, y) if rotation else self.dU_dh(x, y), "multi_line" : False, "colors": [hsv_to_hex(hue/360, 1, color_value) for color_value in color_values], "arrows" : True},
 
-            "stiffness" : {"ylabel" : r"$\frac{d^2U}{dh^2}(\varphi, h_{num}(\varphi))$" if rotation else r"$\frac{d^2U}{dh^2}(h)$", "title" : "Stiffness of the system", "function" : lambda x, y : self.d2U_dphi2(x * sens, y) if rotation else self.d2U_dh2(x, y), "multi_line" : False, "colors": [hsv_to_hex(270/360, 1, color_value) for color_value in color_values], "arrows" : True},
+            "stiffness" : {"ylabel" : r"$\frac{d^2U}{dh^2}(\varphi, h_{num}(\varphi))$" if rotation else r"$\frac{d^2U}{dh^2}(h)$", "title" : "Stiffness of the system", "function" : lambda x, y : self.d2U_dphi2(x * sens, y) if rotation else self.d2U_dh2(x, y), "multi_line" : False, "colors": [hsv_to_hex(hue/360, 1, color_value) for color_value in color_values], "arrows" : True},
 
             "angle" : {"ylabel" : r"$\varphi$ (deg)", "title" : "Angle of the towers", "function" : [(lambda i : (lambda x, y : rad2deg(x[i])))(j) for j in range(len(self.towers))] , "multi_line" : True, "colors": [[hsv_to_hex(hex_to_hsv(tower.color)[0], 1, color_value) for color_value in color_values] for tower in self.towers], "arrows" : False},
 
@@ -455,9 +455,10 @@ class TDKAssembly:
                 if current_val * previous_val < 0 and current_val * h_change > previous_val * h_change:
                     print(f"current_val : {current_val}, previous_val : {previous_val}, val_change : {val_change}")
                     print(f"phi1 : {rad2deg(phi1)}, h1 : {h1}, phi2 : {rad2deg(phi2)}, h2 : {h2}, h_change : {h_change}")
-                    h0 = h_change/val_change * (-previous_val) + h1
-                    phi0 = (phi2-phi1)/val_change * (-previous_val) + phi1
-                    stability_points.append((phi0, h0))
+                    # print(ordened_curve[i])
+                    # h0 = h_change/val_change * (-previous_val) + h1
+                    # phi0 = (phi2-phi1)/val_change * (-previous_val) + phi1
+                    stability_points.append(ordened_curve[i])
                 previous_val = current_val
 
 
@@ -507,32 +508,34 @@ class TDKAssembly:
                 for graph in graphs:
                     if graph_infos[graph]["multi_line"]:
                         for j in range(len(self.towers)):
-                            y = [graph_infos[graph]["function"][j](curve[(ind_s + k - start_ind) % len(curve)][0] * sens, curve[(ind_s + k - start_ind) % len(curve)][1]) for k in range(len(segments[i]))]
+                            y = [graph_infos[graph]["function"][j](curve[(ind_s + k - start_ind) % len(curve)][0], curve[(ind_s + k - start_ind) % len(curve)][1]) for k in range(len(segments[i]))]
                             line = axes[graph].plot(x, y, color=graph_infos[graph]["colors"][j][i], label=label + f" - Tower {j+1}")
-                            if graph_infos[graph]["arrows"]:
+                            if graph_infos[graph]["arrows"] and show_arrows:
                                 add_arrow_to_line2D(axes[graph], line, arrow_locs=np.linspace(0, 1, int(10 * len(segments[0]) / len(x_ax))), arrowsize=1.5)
                     else :
-                        y = [graph_infos[graph]["function"](curve[(ind_s + j - start_ind) % len(curve)][0] * sens, curve[(ind_s + j - start_ind) % len(curve)][1]) for j in range(len(segments[i]))]
+                        y = [graph_infos[graph]["function"](curve[(ind_s + j - start_ind) % len(curve)][0], curve[(ind_s + j - start_ind) % len(curve)][1]) for j in range(len(segments[i]))]
                         line = axes[graph].plot(x, y, color=graph_infos[graph]["colors"][i], label=label)
-                        if graph_infos[graph]["arrows"]:
+                        if graph_infos[graph]["arrows"] and show_arrows:
                             add_arrow_to_line2D(axes[graph], line, arrow_locs=np.linspace(0, 1, int(10 * len(segments[0]) / len(x_ax))), arrowsize=1.5)
                 ind_s += len(segments[i])
         else :
             for graph in graphs:
                 if graph_infos[graph]["multi_line"]:
                         for j in range(len(self.towers)):
-                            y = [graph_infos[graph]["function"][j](ordened_curve[i][0] * sens, ordened_curve[i][1]) for i in range(len(x_ax))]
+                            y = [graph_infos[graph]["function"][j](ordened_curve[i][0] , ordened_curve[i][1]) for i in range(len(x_ax))]
                             line = axes[graph].plot(x_ax, y, color=graph_infos[graph]["colors"][j][0], label=f"Tower {j+1}")
-                            if graph_infos[graph]["arrows"]:
+                            if graph_infos[graph]["arrows"] and show_arrows:
                                 add_arrow_to_line2D(axes[graph], line, arrow_locs=[0.11, 0.21, 0.31, 0.41, 0.61, 0.71, 0.81, 0.91], arrowsize=1.5)
                 else :
-                    y = [graph_infos[graph]["function"](ordened_curve[i][0] * sens, ordened_curve[i][1]) for i in range(len(x_ax))]
+                    y = [graph_infos[graph]["function"](ordened_curve[i][0], ordened_curve[i][1]) for i in range(len(x_ax))]
                     line = axes[graph].plot(x_ax, y, color=graph_infos[graph]["colors"][0], label=graph)
-                    if graph_infos[graph]["arrows"]:
+                    if graph_infos[graph]["arrows"] and show_arrows:
                         add_arrow_to_line2D(axes[graph], line, arrow_locs=[0.11, 0.21, 0.31, 0.41, 0.61, 0.71, 0.81, 0.91], arrowsize=1.5)
                 if show_stability:
-                    y = [graph_infos[graph]["function"](stability_points[i][0] * sens, stability_points[i][1]) for i in range(len(stability_points))]
-                    x = [stability_points[i][0] * sens if rotation else stability_points[i][1] for i in range(len(stability_points))]
+                    # print(f"stability points : {stability_points}, {stability_points[0][0]},{stability_points[0][1]}")
+                    y = [graph_infos[graph]["function"](stability_points[i][0], stability_points[i][1]) for i in range(len(stability_points))]
+                    x = [sum(stability_points[i][0] * sens) if rotation else sum(stability_points[i][1]) for i in range(len(stability_points))]
+                    # print(f"stability points x : {x}, y : {y}")
                     axes[graph].plot(x, y, "kx", label="Stability points")
 
         
@@ -580,9 +583,9 @@ class TDKAssembly:
             for graph in graphs:
                 if graph != "assemb3D":
                     if graph_infos[graph]["multi_line"]:
-                        points[graph].set_data([x_ax[frame]] * len(self.towers), [graph_infos[graph]["function"][i](ordened_curve[frame][0] * sens, ordened_curve[frame][1]) for i in range(len(self.towers))])  
+                        points[graph].set_data([x_ax[frame]] * len(self.towers), [graph_infos[graph]["function"][i](ordened_curve[frame][0], ordened_curve[frame][1]) for i in range(len(self.towers))])  
                     else :
-                        points[graph].set_data([x_ax[frame]], [graph_infos[graph]["function"](ordened_curve[frame][0] * sens, ordened_curve[frame][1])])  # type: ignore
+                        points[graph].set_data([x_ax[frame]], [graph_infos[graph]["function"](ordened_curve[frame][0], ordened_curve[frame][1])])  # type: ignore
                         animated_points.append(points[graph])
 
             return poly_collections + animated_points
@@ -609,7 +612,7 @@ class TDKAssembly:
                 path += "/"
 
             if animated:
-                anim.save(path + f"animation_{name}.gif", writer='pillow', fps=20) # type: ignore
+                anim.save(path + f"animation_{name}.gif", writer='pillow', fps=len(frames)/time, dpi=dpi) # type: ignore
                 print(f"Saved animation to {path + f'animation_{name}.gif'}")
             else :
                 animate(0)

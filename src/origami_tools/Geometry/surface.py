@@ -730,12 +730,9 @@ class RegularPolygon(Polygon):
             else:
                 raise ValueError("Invalid plane normal vector")
             rot = plane.normal.to_roation_matrix(angle)
-            print(rot)
             for i in range(n_points):
                 direct = np.dot(rot, direct)
                 points.append(Point.from_list(direct * radius + center))
-                # points.append(Point.from_list(np.dot(rot, points[-1] - center) + center))
-            # print(points)
         return cls(points, n_points, plane, radius, rotation)
     
 

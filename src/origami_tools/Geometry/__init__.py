@@ -1,6 +1,5 @@
 import numpy as np
 
-
 def merge_close_points(points, tol=1e-6):
     result = []
     for p in points:
@@ -43,6 +42,7 @@ from .line import Line, MultiLine
 from .shape import Shape
 from .surface import Surface, Polygon, Circle, HoledPolygon, RegularPolygon, Rectangle, Arc
 from .volume import Volume   
+from .space import Space
 
 BASE_REPERE2D = Repere.base(2)
 BASE_REPERE3D = Repere.base(3)
@@ -76,5 +76,6 @@ __all__ = [
     "O20",
     "O30",
     "BASE_REPERE2D",
-    "BASE_REPERE3D"
+    "BASE_REPERE3D",
+    "Space"
 ]

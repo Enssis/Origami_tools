@@ -246,7 +246,7 @@ class TDK:
     def copy(self):
         return TDK(self.n, self.l, self.b, self.r, self.h1, self.h2, self.m, self.a, self.r_p, self.nb_stable, self.name + "_copy", self.color, self.inversed, self.chiral, self.k_comp, self.k_tor)
 
-    def set_k_raid(self, k_tor : list[Number] = [0.0000178 * 0.6], k_comp : list[Number] = [1]):
+    def set_k_raid(self, k_tor : list[Number] = [0.0000178 * 0.6], k_comp : list[Number] = [1.0]):
         self.k_tor = k_tor
         self.k_comp = k_comp
 
@@ -1542,6 +1542,72 @@ class TDK:
             plt.show()
         else :
             return ax
+    
+    def polygons_from_pos(self, pos):
+        volume = self.create_volume(pos[1], pos[0])
+        volume_mesh = volume.mesh_3D()
+        return volume_mesh.vectors # type: ignore
+
+    def show_movement(self, start : Number = 0, end : Number = 100, nb_pos : int = 50, rotation = False, camera_pos_3D = [45, 0, 25], save_gif = False, gif_path = ""):
+        
+        fig = plt.figure(figsize=(10, 12), dpi=100)
+
+        ax_3D = fig.add_subplot(111, projection='3d')
+
+        # set the camera pos
+        camera_pos = camera_pos_3D
+        ax_3D.azim = camera_pos[0] # type: ignore
+        ax_3D.dist = camera_pos[1] # type: ignore
+        ax_3D.elev = camera_pos[2] # type: ignore
+
+        # Setting the Axes properties
+        ax_3D.set_xlabel('X')
+        ax_3D.set_ylabel('Y')
+        ax_3D.set_zlabel('Z') # type: ignore
+        
+        ax_3D.set(xlim3d=(-self.r, self.r), xlabel='X')
+        ax_3D.set(ylim3d=(-self.r, self.r), ylabel='Y')
+        ax_3D.set(zlim3d=(0, self.b), zlabel='Z')
+        ax_3D.set_xticks(np.linspace(-self.r, self.r, 5))
+        ax_3D.set_yticks(np.linspace(-self.r, self.r, 5))
+        ax_3D.set_aspect('equal')
+
+        poly_collections = []
+
+        path = np.linspace(start, end, nb_pos)
+
+        pos_path = [(self.phi_num(h), h) for h in path] if not rotation else [(phi, self.h_num(phi)) for phi in path]
+
+        def animate(frame):
+            #  ======== 3D animation =========
+            # Clear previous collections
+            for poly in poly_collections:
+                poly.remove()
+            poly_collections.clear()
+        
+            # Get new polygon data for current frame
+            current_pos = pos_path[frame]  # Assuming 0 for second parameter
+            polygon_data = self.polygons_from_pos(current_pos)
+        
+            # Create and add new polygons
+            
+            poly = Poly3DCollection(polygon_data, alpha=0.5, linewidths=1, edgecolors='k')
+            poly.set_edgecolor('0')
+            poly.set_facecolor(self.color)
+            ax_3D.add_collection3d(poly) # type: ignore
+            poly_collections.append(poly)
+            
+            return poly_collections
+
+        anim = FuncAnimation(fig, animate, frames=nb_pos, interval=100, blit=False)
+        if save_gif:
+            if gif_path == "":
+                gif_path = save_path = ORIGAMI_DIR_PATH + f"saved_towers_svg/{self.name}_animation.gif"
+            anim.save(gif_path, writer='pillow', fps=10)
+            print(f"Saved animation to {gif_path}")
+        else :
+            plt.show()        
+
 
 
     def save_stl(self, path, name="", h=None, constr_type=0, fold_pc=100, ep=0.5, recreate = False, rotation : Number = 0):
