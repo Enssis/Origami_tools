@@ -126,8 +126,8 @@
       
     
     
-    <img src="../_static/logo_gabi_500.svg" class="logo__image only-light" alt=""/>
-    <img src="../_static/logo_gabi_500.svg" class="logo__image only-dark pst-js-only" alt=""/>
+    <img src="../_static/logo_gaby_500.svg" class="logo__image only-light" alt=""/>
+    <img src="../_static/logo_gaby_500.svg" class="logo__image only-dark pst-js-only" alt=""/>
   
   
     <p class="title logo__title">Origami Tools</p>
@@ -787,6 +787,12 @@ The lines are connected if their endpoints match.</p>
 <dd></dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="origami_tools.Geometry.shape.Shape.in_3D">
+<span class="sig-name descname"><span class="pre">in_3D</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.shape.Shape.in_3D" title="Link to this definition">#</a></dt>
+<dd><p>Convert the shape to 3D.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="origami_tools.Geometry.shape.Shape.mirror">
 <span class="sig-name descname"><span class="pre">mirror</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plane</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#origami_tools.Geometry.plane.Plane" title="origami_tools.Geometry.plane.Plane"><span class="pre">Plane</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="#origami_tools.Geometry.line.Line" title="origami_tools.Geometry.line.Line"><span class="pre">Line</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.shape.Shape.mirror" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
@@ -1172,7 +1178,8 @@ The lines are connected if their endpoints match.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="origami_tools.Geometry.surface.Surface.in_3D">
 <span class="sig-name descname"><span class="pre">in_3D</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.surface.Surface.in_3D" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+<dd><p>Convert the shape to 3D.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="origami_tools.Geometry.surface.Surface.normal_vect">
@@ -2216,6 +2223,12 @@ The lines are connected if their endpoints match.</p>
 <dd></dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="origami_tools.Geometry.Shape.in_3D">
+<span class="sig-name descname"><span class="pre">in_3D</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.Shape.in_3D" title="Link to this definition">#</a></dt>
+<dd><p>Convert the shape to 3D.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="origami_tools.Geometry.Shape.mirror">
 <span class="sig-name descname"><span class="pre">mirror</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plane</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#origami_tools.Geometry.Plane" title="origami_tools.Geometry.Plane"><span class="pre">Plane</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="#origami_tools.Geometry.Line" title="origami_tools.Geometry.Line"><span class="pre">Line</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.Shape.mirror" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
@@ -2267,7 +2280,7 @@ The lines are connected if their endpoints match.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="origami_tools.Geometry.Space">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">origami_tools.Geometry.</span></span><span class="sig-name descname"><span class="pre">Space</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">elments:</span> <span class="pre">list[~origami_tools.Geometry.shape.Shape</span> <span class="pre">|</span> <span class="pre">~origami_tools.Geometry.vector.Point]</span> <span class="pre">=</span> <span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimension:</span> <span class="pre">int</span> <span class="pre">=</span> <span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repere:</span> <span class="pre">~origami_tools.Geometry.repere.Repere</span> <span class="pre">=</span> <span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.Space" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">origami_tools.Geometry.</span></span><span class="sig-name descname"><span class="pre">Space</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">elements:</span> <span class="pre">list[~origami_tools.Geometry.shape.Shape</span> <span class="pre">|</span> <span class="pre">~origami_tools.Geometry.vector.Point]</span> <span class="pre">=</span> <span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dimension:</span> <span class="pre">int</span> <span class="pre">=</span> <span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repere:</span> <span class="pre">~origami_tools.Geometry.repere.Repere</span> <span class="pre">=</span> <span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.Space" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>A class representing a space, which is a list of elements.</p>
 <dl class="py attribute">
@@ -2276,8 +2289,8 @@ The lines are connected if their endpoints match.</p>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="origami_tools.Geometry.Space.elments">
-<span class="sig-name descname"><span class="pre">elments</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#origami_tools.Geometry.shape.Shape" title="origami_tools.Geometry.shape.Shape"><span class="pre">Shape</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="#origami_tools.Geometry.vector.Point" title="origami_tools.Geometry.vector.Point"><span class="pre">Point</span></a><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#origami_tools.Geometry.Space.elments" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="origami_tools.Geometry.Space.elements">
+<span class="sig-name descname"><span class="pre">elements</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#origami_tools.Geometry.shape.Shape" title="origami_tools.Geometry.shape.Shape"><span class="pre">Shape</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="#origami_tools.Geometry.vector.Point" title="origami_tools.Geometry.vector.Point"><span class="pre">Point</span></a><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#origami_tools.Geometry.Space.elements" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -2335,7 +2348,8 @@ The lines are connected if their endpoints match.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="origami_tools.Geometry.Surface.in_3D">
 <span class="sig-name descname"><span class="pre">in_3D</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Geometry.Surface.in_3D" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+<dd><p>Convert the shape to 3D.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="origami_tools.Geometry.Surface.normal_vect">
@@ -2723,6 +2737,7 @@ Positive values shrink the shape, negative values expand it.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.change_direction"><code class="docutils literal notranslate"><span class="pre">Shape.change_direction()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.copy"><code class="docutils literal notranslate"><span class="pre">Shape.copy()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.get_mirror"><code class="docutils literal notranslate"><span class="pre">Shape.get_mirror()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.in_3D"><code class="docutils literal notranslate"><span class="pre">Shape.in_3D()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.mirror"><code class="docutils literal notranslate"><span class="pre">Shape.mirror()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.perimeter"><code class="docutils literal notranslate"><span class="pre">Shape.perimeter()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.shape.Shape.points"><code class="docutils literal notranslate"><span class="pre">Shape.points</span></code></a></li>
@@ -3002,6 +3017,7 @@ Positive values shrink the shape, negative values expand it.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.change_direction"><code class="docutils literal notranslate"><span class="pre">Shape.change_direction()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.copy"><code class="docutils literal notranslate"><span class="pre">Shape.copy()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.get_mirror"><code class="docutils literal notranslate"><span class="pre">Shape.get_mirror()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.in_3D"><code class="docutils literal notranslate"><span class="pre">Shape.in_3D()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.mirror"><code class="docutils literal notranslate"><span class="pre">Shape.mirror()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.perimeter"><code class="docutils literal notranslate"><span class="pre">Shape.perimeter()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Shape.points"><code class="docutils literal notranslate"><span class="pre">Shape.points</span></code></a></li>
@@ -3015,7 +3031,7 @@ Positive values shrink the shape, negative values expand it.</p>
 </li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Space"><code class="docutils literal notranslate"><span class="pre">Space</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Space.dimension"><code class="docutils literal notranslate"><span class="pre">Space.dimension</span></code></a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Space.elments"><code class="docutils literal notranslate"><span class="pre">Space.elments</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Space.elements"><code class="docutils literal notranslate"><span class="pre">Space.elements</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Space.repere"><code class="docutils literal notranslate"><span class="pre">Space.repere</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#origami_tools.Geometry.Space.show"><code class="docutils literal notranslate"><span class="pre">Space.show()</span></code></a></li>
 </ul>

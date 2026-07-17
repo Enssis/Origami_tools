@@ -67,7 +67,7 @@ intersphinx_mapping = {
 html_static_path = ['_static']
 html_css_files = ['custom.css']
 html_title = 'origami_tools Documentation'  # Title in browser tabs 
-html_logo = '_static/logo_gabi_500.svg'
+html_logo = '_static/logo_gaby_500.svg'
 
 # conf.py
 # Theme
@@ -77,11 +77,11 @@ html_theme_options = {
     "github_url": "https://github.com/Enssis/Origami_tools",
     "twitter_url": "",  # Optional: Add Twitter URL
     "logo": {
-        "image_light": "_static/logo_gabi_500.svg",  # Logo for light mode
-        "image_dark": "_static/logo_gabi_500.svg",   # Logo for dark mode
+        "image_light": "_static/logo_gaby_500.svg",  # Logo for light mode
+        "image_dark": "_static/logo_gaby_500.svg",   # Logo for dark mode
         "text": "Origami Tools",                  # Text to display if logo is missing
     },
-    "favicon": "_static/logo_gabi_500.svg",        # Favicon
+    "favicon": "_static/logo_gaby_500.svg",        # Favicon
     "navigation_with_keys": False,              # Enable keyboard navigation
     "collapse_navigation": False,               # Collapse sidebar by default
     "sticky_navigation": True,                   # Sticky sidebar

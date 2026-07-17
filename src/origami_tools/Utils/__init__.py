@@ -369,14 +369,37 @@ def add_arrow_to_line2D(
     return arrows
 
 
-def multi_point_linspace(points : list[Number], num_points : int, segmented = False):
+def multi_point_linspace(points : list[Number] |list[int] | list[float], num_points : int) -> list[Number]:
     """
         Generate a list of points that are evenly spaced between the given points.
+    
+        Parameters
+        ----------
+        points : list[Number]
+            The points between which to generate the evenly spaced points.
+        num_points : int
+            The total number of points to generate, including the given points.
+        
+        Returns
+        -------
+        list[Number]
+            A list of points that are evenly spaced between the given points, including the given points.
+        
+        Raises
+        ------
+        ValueError
+            If less than two points are provided.
+
+        Example
+        -------
+        >>> multi_point_linspace([0, 10, 5], 13)
+        [0.0, 2.5, 5.0, 7.5, 10.0, 7.5, 5]
+        
     """
     if len(points) < 2:
         raise ValueError("At least two points are required")
     
-    segment_lengths = np.array([abs(np.array(points[i+1]) - np.array(points[i])) for i in range(len(points)-1)])
+    segment_lengths = np.array([abs(points[i+1] - points[i]) for i in range(len(points)-1)])
     total_length = sum(segment_lengths)
     segment_ratios = segment_lengths / total_length
 
@@ -388,30 +411,49 @@ def multi_point_linspace(points : list[Number], num_points : int, segmented = Fa
                 points_per_segment[i] += 1
 
     result = []
-    segments = [[] for _ in range(len(points)-1)]
     for i in range(len(points)-1):
-        start, end = np.array(points[i]), np.array(points[i+1])
+        start, end = points[i], points[i+1]
         for j in range(points_per_segment[i]):
             t = j / points_per_segment[i]
-            if segmented:
-                segments[i].append(start + t * (end - start)) # type: ignore
             result.append(start + t * (end - start))
     result.append(points[-1])
-    if segmented:
-        return result, segments
     return result
 
 
-def gravity_spaced(p_start : Number, p_end : Number, p_grav : list[Number], num_points : int, g=10.0):
+def gravity_spaced(v_start : Number, v_end : Number, p_grav : list[Number], num_points : int, g=1.0) -> list[Number]:
     """
         Generate a list of points that are spaced between the given points, with a higher density around the gravity point.
+
+        Parameters
+        ----------
+        v_start : Number
+            The starting value of the range.
+        v_end : Number
+            The ending value of the range.
+        p_grav : list[Number]
+            The points around which the density should be higher.
+        num_points : int
+            The total number of points to generate.
+        g : float, optional
+            The strength of the gravity effect, by default 10.0
+        
+        Returns
+        -------
+        list[Number]
+            A list of points that are spaced between the given points, with a higher density around the gravity point.
+
+        Example
+        -------
+        >>> gravity_spaced(0, 10, [5], 11)
+
     """
     
-    start_spaced = np.linspace(p_start, p_end, num_points)
-    scale = abs(p_start - p_end)
+    start_spaced = np.linspace(v_start, v_end, num_points)
+    scale = abs(v_start - v_end)
 
     def gravity_func(p):
-        return sum([(p_g - p) * (1-2 /np.pi * np.atan(g / scale * abs(p_g - p)))**2 for p_g in p_grav])
+        # return sum([(p_g - p) * (1-2 /np.pi * np.atan(g / scale * abs(p_g - p)))**2 for p_g in p_grav])
+        return sum([(p_g - p) * (1/(1+g / scale * (p_g-p)**2)) for p_g in p_grav])
     
     for i in range(1, len(start_spaced)-1):
         # print("p:", start_spaced[i], "gravity:", gravity_func(start_spaced[i]), "dist :",  [abs(p_g - start_spaced[i]) for p_g in p_grav], "after gravity:", start_spaced[i] + gravity_func(start_spaced[i]))

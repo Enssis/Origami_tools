@@ -7,3 +7,16 @@ Origami tools API Reference
    :maxdepth: 1
 
    Geometry/vec
+
+.. toctree::
+   :caption: Utils
+   :maxdepth: 1
+
+   Utils/discretisation
+
+.. toctree::
+   :caption: Origamis
+   :maxdepth: 1
+
+   Origamis/kresling
+   Origamis/kresling_asm

@@ -62,6 +62,14 @@ class Shape():
         
         raise TypeError("Expected a Shape or vec object")
 
+    def in_3D(self):
+        """Convert the shape to 3D."""
+        if self.dimension == 3:
+            return
+        for i in range(len(self.points)):
+            self.points[i] = self.points[i].in_3D()
+        self.dimension = 3
+
     def get_mirror(self, plane : 'Plane | Line'):
         n_shape = self.copy()
         n_shape.mirror(plane)

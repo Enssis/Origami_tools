@@ -114,10 +114,10 @@ class Repere():
             raise ValueError("Repere dimensions must match")
         
         translation = self.origin - repere.origin
-        rotation = self.rotation_mat(repere)
+        rot = [[self.axis[i].project_val(repere.axis[j]) for i in range(self.dimension)] for j in range(self.dimension)]
 
         transformation_matrix = np.eye(self.dimension + 1)
-        transformation_matrix[:self.dimension, :self.dimension] = rotation
+        transformation_matrix[:self.dimension, :self.dimension] = rot
         transformation_matrix[:self.dimension, self.dimension] = translation
         
         return transformation_matrix

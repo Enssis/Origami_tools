@@ -126,8 +126,8 @@
       
     
     
-    <img src="../_static/logo_gabi_500.svg" class="logo__image only-light" alt=""/>
-    <img src="../_static/logo_gabi_500.svg" class="logo__image only-dark pst-js-only" alt=""/>
+    <img src="../_static/logo_gaby_500.svg" class="logo__image only-light" alt=""/>
+    <img src="../_static/logo_gaby_500.svg" class="logo__image only-dark pst-js-only" alt=""/>
   
   
     <p class="title logo__title">Origami Tools</p>
@@ -441,8 +441,29 @@
 
 <dl class="py function">
 <dt class="sig sig-object py" id="origami_tools.Utils.gravity_spaced">
-<span class="sig-prename descclassname"><span class="pre">origami_tools.Utils.</span></span><span class="sig-name descname"><span class="pre">gravity_spaced</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p_end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p_grav</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_points</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">g</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#origami_tools.Utils.gravity_spaced" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">origami_tools.Utils.</span></span><span class="sig-name descname"><span class="pre">gravity_spaced</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">v_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v_end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p_grav</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_points</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">g</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#origami_tools.Utils.gravity_spaced" title="Link to this definition">#</a></dt>
 <dd><p>Generate a list of points that are spaced between the given points, with a higher density around the gravity point.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>v_start</strong> (<em>Number</em>) – The starting value of the range.</p></li>
+<li><p><strong>v_end</strong> (<em>Number</em>) – The ending value of the range.</p></li>
+<li><p><strong>p_grav</strong> (<em>list</em><em>[</em><em>Number</em><em>]</em>) – The points around which the density should be higher.</p></li>
+<li><p><strong>num_points</strong> (<em>int</em>) – The total number of points to generate.</p></li>
+<li><p><strong>g</strong> (<em>float</em><em>, </em><em>optional</em>) – The strength of the gravity effect, by default 10.0</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A list of points that are spaced between the given points, with a higher density around the gravity point.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>list[Number]</p>
+</dd>
+</dl>
+<p class="rubric">Example</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">gravity_spaced</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="p">[</span><span class="mi">5</span><span class="p">],</span> <span class="mi">11</span><span class="p">)</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py function">

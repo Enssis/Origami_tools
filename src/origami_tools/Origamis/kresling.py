@@ -18,31 +18,6 @@ from ..LaserParams import ParamList
 from ._energy_utils import general_U_rot, general_U_trac, general_dU_trac, general_dU_rot, general_d2U_rot, general_d2U_trac
 
 
-def rotation_vect_and_point(vec, pt, angle):
-    """
-    Give the rotation matrix for a rotation of angle around the vector vec and point pt
-    """
-
-    a, b, c = pt
-    u, v, w = vec / np.linalg.norm(vec)
-
-    ca = np.cos(angle)
-    sa = np.sin(angle)
-
-    return np.array([[u**2 + (v**2 + w**2) * ca,
-					u*v*(1-ca) - w*sa,
-					u*w*(1-ca) + v*sa,
-					(a * (v ** 2 + w**2) - u*(b * v + c * w))*(1 - ca) + (b * w - c * v) * sa],
-                    [u*v*(1-ca) + w*sa,
-					v**2 + (u**2 + w**2) * ca,
-					v*w*(1-ca) - u*sa,
-					(b * (u ** 2 + w**2) - v*(a * u + c * w))*(1 - ca) + (c * u - a * w) * sa],
-                    [u*w*(1-ca) - v*sa,
-					v*w*(1-ca) + u*sa,
-					w**2 + (u**2 + v**2) * ca,
-					(c * (u ** 2 + v**2) - w*(a * u + b * v))*(1 - ca) + (a * v - b * u) * sa],
-                    [0, 0, 0, 1]])
-
 ORIGAMI_DIR_PATH = get_origami_dir()
 
 
@@ -107,14 +82,33 @@ class TDK:
     @classmethod
     def from_eta(cls, l, b, n, r, m=1.0, name=""):
         """
-        Create a Kresling tower from eta
-        :param l: length of the long side
-        :param b: length of the short side
-        :param n: number of folds
-        :param r: radius of the folds
-        :param m: ration of radius up and down
-        :param name: name of the tower
-        :return: Kresling tower
+        Create a Kresling tower from l, b, n, r, m
+
+        Parameters
+        ----------
+        l : Number
+            length of the valley fold
+        b : Number
+            length of the mountain fold
+        n : int
+            number of elementary pattern
+        r : Number
+            radius of the folds
+        m : Number, optional
+            ratio between the upper and lower radius of the tower (default is 1.0)
+        name : str, optional
+            name of the tower (default is TDK_{n}_{l}_{b}_{r}_{m})
+        
+        Returns
+        -------
+        TDK
+            Kresling tower with the given parameters
+        
+        Examples        
+        --------
+        >>> TDK.from_eta(202.2, 174.6, 8, 90, 1.0)
+        TDK(n=8, l=202.2, b=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, nb_stable=2, name='TDK_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
+
         """
 
         a = 2 * r * np.sin(np.pi / n)
@@ -235,6 +229,30 @@ class TDK:
         else:
             raise ValueError("Could not generate a random Kresling tower with the given parameters")
 
+    @classmethod
+    def from_h0_phi0_n_r(cls, h0, phi0, n, r, m=1.0, name=""):
+        """
+        Create a Kresling tower from h0, phi0, n, r
+        :param h0: height of the first stable position
+        :param phi0: angle of the first stable position
+        :param n: number of folds
+        :param r: radius of the folds
+        :param name: name of the tower
+        :return: Kresling tower
+        """
+        if phi0 < 0 or phi0 > np.pi:
+            raise ValueError(f"phi0 must be between 0 and pi")
+        
+        A = Point(r * np.cos(np.pi/n), -r * np.sin(np.pi/n), 0)
+        B = Point(r * np.cos(np.pi/n), r * np.sin(np.pi/n), 0)
+        C = Point(r * np.cos(phi0), r * np.sin(phi0), h0)
+
+        l0 = A.distance(C)
+        b0 = B.distance(C)
+        
+        return cls.from_eta(l0, b0, n, r, m=m, name=name) 
+
+
     # representation de l'objet en chaine de caracteres
     def __str__(self):
         return f"{self.name} : n={self.n}, l={self.l}, b={self.b}, r={self.r}, h1={self.h1}, h2={self.h2}, m={self.m}"
@@ -296,7 +314,7 @@ class TDK:
 
     def phi_num(self, h):
         # return min_search(self.phi(h), lambda phi : self.U(phi, h))
-        return minimize_scalar(lambda phi : self.U(phi, h), self.phi(h), bounds=(0, 2 * np.pi)).x # type: ignore
+        return minimize_scalar(lambda phi : self.U(phi, h), bounds=(0, np.pi)).x # type: ignore
 
 
     def h(self, phi):
@@ -432,7 +450,7 @@ class TDK:
     # ------------- calcul des angles des plis montagnes, vallees et rho et des longueurs instantanées des plis -------------- 
 
     def dphi_num(self, h):
-        return deriv_fun(lambda h : self.phi_num(h))(h)
+        return deriv_fun(lambda h : self.phi_num(h), deps=1e-5)(h)
     
     def d2phi_num(self, h):
         return 0
@@ -470,7 +488,7 @@ class TDK:
     def deriv_b_h(self, phi, dphi, h):
         # return h / self.b_dep(phi, h)
         gamma = np.pi / self.n
-        return (-dphi * self.r**2 * self.m * np.sin(gamma - phi)+ h) / (self.l_dep(phi, h))
+        return (-dphi * self.r**2 * self.m * np.sin(gamma - phi)+ h) / (self.b_dep(phi, h))
     
     
     def d2_b_h2(self, phi, h):
@@ -487,15 +505,15 @@ class TDK:
     def theta_a(self, phi, h):
         """ Angle entre base et panneau ABC"""
         gamma = np.pi/self.n
-        rcos = self.r * (self.m * np.cos(phi)-np.cos(gamma))
 
+        rcos = self.r * (self.m * np.cos(phi)-np.cos(gamma))
         return np.arccos(-rcos/(np.sqrt(h**2 + rcos**2)))
     
-    def deriv_theta_a_h(self, phi, h):
-        return deriv_fun(lambda h : self.theta_a(phi, h))(h)
+    def deriv_theta_a_h(self, phi, dphi, h):
+
         gamma = np.pi/self.n
-        rcospg = self.r * (self.m * np.cos(phi)-np.cos(gamma))
-        return -rcospg / (h**2 + rcospg**2)
+        dta = self.r*(-h*self.m*np.sin(phi)*dphi - self.m*np.cos(phi) + np.cos(gamma))/((h**2 + self.m**2*self.r**2*np.cos(phi)**2 - 2*self.m*self.r**2*np.cos(gamma)*np.cos(phi) + self.r**2*np.cos(gamma)**2)**(3/2)*np.sqrt(1/(h**2 + self.m**2*self.r**2*np.cos(phi)**2 - 2*self.m*self.r**2*np.cos(gamma)*np.cos(phi) + self.r**2*np.cos(gamma)**2)))
+        return dta
 
 
     def d2_theta_a_h2(self, phi, h):
@@ -515,12 +533,15 @@ class TDK:
     def theta_ah(self, phi, h):
         """ Angle entre haut et panneau BCD"""
         gamma = np.pi/self.n
+
         rcos = self.r * (self.m * np.cos(gamma)-np.cos(phi))
         return np.arccos(rcos/(np.sqrt(h**2 + rcos**2)))
     
-    def deriv_theta_ah_h(self, phi, h):
-        return deriv_fun(lambda h : self.theta_ah(phi, h))(h)
+    def deriv_theta_ah_h(self, phi, dphi, h):
         gamma = np.pi/self.n
+        dtah = self.r*(-h*np.sin(phi)*dphi + self.m*np.cos(gamma) - np.cos(phi))/((h**2 + self.r**2*(self.m*np.cos(gamma) - np.cos(phi))**2)**(3/2)*np.sqrt(1/(h**2 + self.r**2*(self.m*np.cos(gamma) - np.cos(phi))**2)))
+        return dtah
+        return deriv_fun(lambda h : self.theta_ah(phi, h))(h)
         rcosgp = self.r * (self.m * np.cos(gamma)-np.cos(phi))
         return rcosgp / (h**2 + rcosgp**2)
 
@@ -553,13 +574,21 @@ class TDK:
         #         return np.pi
         return np.arccos(A) * np.sign(np.sin(phi + gamma))
 
-    def deriv_theta_b_h(self, phi, h):
-        return deriv_fun(lambda h : self.theta_b(phi, h))(h)
+    def deriv_theta_b_h(self, phi, dphi, h):
+
         gamma = np.pi/self.n
         cp = np.cos(phi)
+        sp = np.sin(phi)
         cg = np.cos(gamma)
         r = self.r
         m = self.m
+
+        dtb = ((-h**2*np.sin(phi + gamma)*dphi + 2*h*np.cos(phi + gamma) - m*r**2*(m*np.cos(gamma) - np.cos(phi))*np.sin(phi)*dphi + r**2*(m*np.cos(phi) - np.cos(gamma))*np.sin(phi)*dphi)/np.sqrt((h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)) + (h**2*np.cos(phi + gamma) + r**2*(m*np.cos(gamma) - np.cos(phi))*(m*np.cos(phi) - np.cos(gamma)))*(-(2*h + 2*r**2*(m*np.cos(gamma) - np.cos(phi))*np.sin(phi)*dphi)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)/2 - (2*h - 2*m*r**2*(m*np.cos(phi) - np.cos(gamma))*np.sin(phi)*dphi)*(h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)/2)/(np.sqrt((h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2))*(h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)))/np.sqrt(1 - (h**2*np.cos(phi + gamma) + r**2*(m*np.cos(gamma) - np.cos(phi))*(m*np.cos(phi) - np.cos(gamma)))**2/((h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)))
+
+        # dtb = ((-h**2*np.sin(phi + gamma)*dphi + 2*h*np.cos(phi + gamma) - m*r**2*(m*cg - cp)*sp*dphi + r**2*(m*cp - cg)*sp*dphi)/np.sqrt((h**2 + r**2*(m*cg - cp)**2)*(h**2 + r**2*(m*cp - cg)**2)) + (h**2*np.cos(phi + gamma) + r**2*(m*cg - cp)*(m*cp - cg))*(-(2*h + 2*r**2*(m*cg - cp)*sp*dphi)*(h**2 + r**2*(m*cp - cg)**2)/2 - (2*h - 2*m*r**2*(m*cp - cg)*sp*dphi)*(h**2 + r**2*(m*cg - cp)**2)/2)/(np.sqrt((h**2 + r**2*(m*cg - cp)**2)*(h**2 + r**2*(m*cp - cg)**2))*(h**2 + r**2*(m*cg - cp)**2)*(h**2 + r**2*(m*cp - cg)**2)))/np.sqrt(1 - (h**2*np.cos(phi + gamma) + r**2*(m*cg - cp)*(m*cp - cg))**2/((h**2 + r**2*(m*cg - cp)**2)*(h**2 + r**2*(m*cp - cg)**2)))
+
+        return dtb
+        return deriv_fun(lambda h : self.theta_b(phi, h))(h)
         h2 = h**2
         r2 = r**2
         cpg = np.cos(phi + gamma)
@@ -657,9 +686,25 @@ class TDK:
         #         return 0
         #     else:
         #         return np.pi
-        return (np.arccos(A)-np.pi) * np.sign(np.sin(phi - gamma)) + np.pi
+        return (np.arccos(A))
 
-    def deriv_theta_l_h(self, phi, h):
+    def deriv_theta_l_h(self, phi, dphi, h):
+
+        gamma = np.pi/self.n
+        cp = np.cos(phi)
+        sp = np.sin(phi)
+        cg = np.cos(gamma)
+        r = self.r
+        m = self.m
+        r2_mcg_cp = r**2*(m*cg - cp)
+        r2_mcp_cg = r**2*(m*cp - cg)
+
+        dtl = ((-h**2*np.sin(phi - gamma)*dphi + 2*h*np.cos(phi - gamma) - m*r**2*(m*cg - cp)*sp*dphi +r**2*(m*cp - cg)*sp*dphi)/np.sqrt((h**2 + r**2*(m*cg - cp)**2)*(h**2 +r**2*(m*cp - cg)**2)) + (h**2*np.cos(phi - gamma) + r**2*(m*cg - cp)*(m*cp - cg))*(-(2*h + 2*r**2*(m*cg - cp)*sp*dphi)*(h**2 +r**2*(m*cp - cg)**2)/2 - (2*h - 2*m*r**2*(m*cp - cg)*sp*dphi)*(h**2 + r**2*(m*cg - cp)**2)/2)/(np.sqrt((h**2 + r**2*(m*cg - cp)**2)*(h**2 +r**2*(m*cp - cg)**2))*(h**2 + r**2*(m*cg - cp)**2)*(h**2 +r**2*(m*cp - cg)**2)))/np.sqrt(1 - (h**2*np.cos(phi - gamma) + r**2*(m*cg - cp)*(m*cp - cg))**2/((h**2 + r**2*(m*cg - cp)**2)*(h**2 +r**2*(m*cp - cg)**2)))
+
+        # dtl = ((-h**2*np.sin(phi - gamma)*dphi + 2*h*np.cos(phi - gamma) - m*r**2*(m*np.cos(gamma) - np.cos(phi))*np.sin(phi)*dphi + r**2*(m*np.cos(phi) - np.cos(gamma))*np.sin(phi)*dphi)/np.sqrt((h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)) + (h**2*np.cos(phi - gamma) + r**2*(m*np.cos(gamma) - np.cos(phi))*(m*np.cos(phi) - np.cos(gamma)))*(-(2*h + 2*r**2*(m*np.cos(gamma) - np.cos(phi))*np.sin(phi)*dphi)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)/2 - (2*h - 2*m*r**2*(m*np.cos(phi) - np.cos(gamma))*np.sin(phi)*dphi)*(h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)/2)/(np.sqrt((h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2))*(h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)))/np.sqrt(1 - (h**2*np.cos(phi - gamma) + r**2*(m*np.cos(gamma) - np.cos(phi))*(m*np.cos(phi) - np.cos(gamma)))**2/((h**2 + r**2*(m*np.cos(gamma) - np.cos(phi))**2)*(h**2 + r**2*(m*np.cos(phi) - np.cos(gamma))**2)))
+        
+        return dtl
+
         return deriv_fun(lambda h : self.theta_l(phi, h))(h)
         gamma = np.pi/self.n
         cp = np.cos(phi)
@@ -744,7 +789,7 @@ class TDK:
         theta_b = self.theta_b(phi, h)
         theta_l = self.theta_l(phi, h)
 
-        theta_crit = deg2rad(28)
+        theta_crit = deg2rad(2)
         # dtheta_a = np.pi/2 - theta_a
         # dtheta_ah = np.pi/2 - theta_ah 
         # dtheta_b = np.pi - theta_b 
@@ -753,48 +798,52 @@ class TDK:
         # print(f"dl : {dl}, db : {db}, dtheta_a : {dtheta_a}, dtheta_ah : {dtheta_ah}, dtheta_b : {dtheta_b}, dtheta_l : {dtheta_l}")
 
 
-        return n * (U_t(l, self.l) + U_t(b, self.b) + U_r(theta_a, [np.pi/2, theta_crit]) * self.a + U_r(theta_ah, [np.pi/2, theta_crit]) * self.a * self.m + U_r(theta_b,[np.pi /4, theta_crit]) * self.b + U_r(theta_l, [np.pi /4, theta_crit]) * self.l) # type: ignore
+        return n * (U_t(l, self.l) + U_t(b, self.b) + U_r(theta_a, [np.pi/2, theta_crit]) * self.a + U_r(theta_ah, [np.pi/2, theta_crit]) * self.a * self.m + U_r(theta_b,[np.pi, theta_crit]) * self.b + U_r(theta_l, [np.pi, theta_crit]) * self.l) # type: ignore
 
-    def deriv_U_h(self, phi, h):
+    def U_h(self, h):
+        return minimize_scalar(lambda phi : self.U(phi, h), bounds=(0, np.pi - np.pi/self.n)).fun # type: ignore
 
-        return deriv_fun(lambda h : self.U(phi, h))(h)
+    def deriv_U_h(self, h):
+    # def deriv_U_h(self, phi, h):
 
+        # return deriv_fun(lambda h : self.U(phi, h))(h)
+        phi = self.phi_num(h)
         dphi = self.dphi_num(h)
 
-        dl = self.l_dep(phi, h) - self.l
+        l = self.l_dep(phi, h)
         dl_dh = self.deriv_l_h(phi, dphi, h)
-        db = self.b_dep(phi, h) - self.b
+        b = self.b_dep(phi, h)
         db_dh = self.deriv_b_h(phi,dphi, h)
         
         theta_a = self.theta_a(phi, h)
-        dth_a_dh = self.deriv_theta_a_h(phi, h)
+        dth_a_dh = self.deriv_theta_a_h(phi, dphi, h)
         
         theta_ah = self.theta_ah(phi, h)
-        dth_ah_dh = self.deriv_theta_ah_h(phi, h)
+        dth_ah_dh = self.deriv_theta_ah_h(phi, dphi, h)
         
         theta_b = self.theta_b(phi, h)
-        dth_b_dh = self.deriv_theta_b_h(phi, h)
+        dth_b_dh = self.deriv_theta_b_h(phi, dphi, h)
         
         theta_l = self.theta_l(phi, h)
-        dth_l_dh = self.deriv_theta_l_h(phi, h)
+        dth_l_dh = self.deriv_theta_l_h(phi, dphi, h)
 
         n = self.n
         dU_r = self.dU_raid[0](self.k_tor)
         dU_t = self.dU_raid[1](self.k_comp)
 
-        return n * (dU_t(dl, dl_dh) / self.l + dU_t(db, db_dh) / self.b + dU_r(theta_a, dth_a_dh, [np.pi/2, deg2rad(15)]) * self.a + dU_r(theta_ah, dth_ah_dh, [np.pi/2, deg2rad(15)]) * self.a * self.m + dU_r(theta_b, dth_b_dh, [np.pi, deg2rad(15)]) * self.b + dU_r(theta_l, dth_l_dh, [np.pi, deg2rad(15)]) * self.l)
+        return n * (dU_t(l, dl_dh, self.l) + dU_t(b, db_dh, self.b) + dU_r(theta_a, dth_a_dh, [np.pi/2, deg2rad(15)]) * self.a + dU_r(theta_ah, dth_ah_dh, [np.pi/2, deg2rad(15)]) * self.a * self.m + dU_r(theta_b, dth_b_dh, [np.pi, deg2rad(15)]) * self.b + dU_r(theta_l, dth_l_dh, [np.pi, deg2rad(15)]) * self.l) #type: ignore
 
 
     def deriv_U_phi(self, phi, h):
-        dl = self.l_dep(phi, h) - self.l
+        l = self.l_dep(phi, h) 
         dl_dphi = self.deriv_l_phi(phi, h)
-        db = self.b_dep(phi, h) - self.b
+        b = self.b_dep(phi, h) 
         db_dphi = self.deriv_b_phi(phi, h)
 
         n = self.n
         dU_t = self.dU_raid[1](self.k_comp)
 
-        return n * (dU_t(dl, dl_dphi) / self.l + dU_t(db, db_dphi) / self.b)
+        return n * (dU_t(l, dl_dphi, self.l) / self.l + dU_t(b, db_dphi, self.b) / self.b) #type: ignore
 
 
     def d2_U_h2(self, phi, h):
@@ -817,22 +866,22 @@ class TDK:
         d2U_b = d2U_c(db, db_dh, db_d2h2)
 
         dth_a = np.pi/2 - self.theta_a(phi, h)
-        dth_a_dh = self.deriv_theta_a_h(phi, h)
+        dth_a_dh = self.deriv_theta_a_h(phi, dphi, h)
         dth_a_d2h2 = self.d2_theta_a_h2(phi, h)
         d2U_tha = d2U_t(dth_a, dth_a_dh, dth_a_d2h2)
 
         dth_ah = np.pi/2 - self.theta_ah(phi, h)
-        dth_ah_dh = self.deriv_theta_ah_h(phi, h)
+        dth_ah_dh = self.deriv_theta_ah_h(phi,dphi, h)
         dth_ah_d2h2 = self.d2_theta_ah_h2(phi, h)
         d2U_thah = d2U_t(dth_ah, dth_ah_dh, dth_ah_d2h2)
 
         dth_b = np.pi - self.theta_b(phi, h)
-        dth_b_dh = self.deriv_theta_b_h(phi, h)
+        dth_b_dh = self.deriv_theta_b_h(phi,dphi, h)
         dth_b_d2h2 = self.d2_theta_b_h2(phi, h)
         d2U_thb = d2U_t(dth_b, dth_b_dh, dth_b_d2h2)
 
         dth_l = np.pi - self.theta_l(phi, h)
-        dth_l_dh = self.deriv_theta_l_h(phi, h)
+        dth_l_dh = self.deriv_theta_l_h(phi,dphi, h)
         dth_l_d2h2 = self.d2_theta_l_h2(phi, h)
         d2U_thl = d2U_t(dth_l, dth_l_dh, dth_l_d2h2)
 
@@ -885,7 +934,8 @@ class TDK:
         elif type == "force":
             y_label = "dU/dh" if height_abscisse else "dU/dphi"
 
-            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 0], curve[i, 1]) for i in range(len(curve))] if height_abscisse else self.deriv_U_phi(curve[:, 0], curve[:, 1]))
+            # plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 0], curve[i, 1]) for i in range(len(curve))] if height_abscisse else self.deriv_U_phi(curve[:, 0], curve[:, 1]))
+            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 1]) for i in range(len(curve))] if height_abscisse else self.deriv_U_phi(curve[:, 0], curve[:, 1]))
             plt.xlabel("phi (rad)" if not height_abscisse else "h (mm)")
             plt.title(f"Force curve for {self.name}")
         elif type == "stiffness":
@@ -1445,6 +1495,8 @@ class TDK:
         if rotation != 0:
             for pol in verts:
                 pol = pol.rotate(rotation, Point(0, 0, 0), Vec(0, 0, 1))
+
+        
 
         return verts  
 
