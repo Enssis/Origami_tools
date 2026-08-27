@@ -1,10 +1,16 @@
+.. _KTower:
+
 Kresling Towers
 ===============
 
 .. currentmodule:: origami_tools.Origamis
 
 
-The class :class:`TDK` represents a Kresling tower, which is a type of origami structure. The class provides methods to compute the geometry of the tower, as well as its energy and stiffness properties.
+
+The class :class:`KTower` represents a Kresling tower, which is a type of origami structure. The class provides methods to compute the geometry of the tower, as well as its energy and stiffness properties.
+
+Parameters
+----------
 
 
 Kresling tower creation
@@ -14,9 +20,10 @@ Kresling tower creation
    :toctree: generated/
    :nosignatures:
 
-   TDK.load
-   TDK.from_n_r_h
-   TDK.from_eta
-   TDK.from_dh_dphi_n_r
-   TDK.random
-   TDK.from_dict
+   KTower.from_n_r_h
+   KTower.from_eta
+   KTower.from_dh_dphi_n_r
+   KTower.random
+   KTower.load
+   KTower.from_dict
+   KTower

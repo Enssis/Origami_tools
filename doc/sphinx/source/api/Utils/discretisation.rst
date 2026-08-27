@@ -7,10 +7,18 @@ Discretisation is the process of transforming a continuous function, model, or e
 
 In origami tools, two function are provided to help with discretisation that are based on :func:`numpy.linspace`:
 
-.. autosummary::
-   :toctree: generated/
-   :nosignatures:
 
-   multi_point_linspace
-   gravity_spaced
+.. autofunction:: multi_point_linspace
+
+
+
+
+
+.. autofunction:: gravity_spaced
+
+
+
+Gravity spaced use two different functions : 
+- "distrib" : the points are distributed according to a distribution function that is centered around the gravity point. The function is defined as :
+- "sigmoid" : the points are distributed according to a sigmoid function that is centered around the gravity point. 
 

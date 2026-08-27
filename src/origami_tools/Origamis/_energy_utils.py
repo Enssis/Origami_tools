@@ -19,6 +19,7 @@ def general_U_trac(k : list[Number]=[k]):
             if k[1] == 0 and k[2] == 0:
                 lcrit = 0.01
             beta = np.where(l >= lcrit or lcrit == 0, 0, np.arccos(l / lcrit))
+            # print(beta, l, l0, lcrit)
             U = l0 * (k[0] / 2 * (1 - l / (l0 * np.cos(beta)))**2 + k[1] / 4 * (l * np.tan(beta) / l0)**2 + k[2] / 8 * (l * np.tan(beta) / l0)**4)
             # print(U, l, l0, beta, (1 - l / (l0 * np.cos(beta))))
             return U

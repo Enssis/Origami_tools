@@ -11,7 +11,7 @@ This section contains a lexique of terms used in the documentation. It is intend
     mathglossary
 
 .. toctree::
-    :caption: Mecanic
+    :caption: Mechanics
     :maxdepth: 2
 
     origamis

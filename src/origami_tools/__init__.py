@@ -11,13 +11,15 @@ def _set_config(config : dict):
 
 def reset_config():
     """
-        reset le config
+        reset config file
     """
     config = {
         "material_path": "",
-        "origami_path": "",
+        "output_path": "",
     }
     _set_config(config)
+
+## ---------------- Material path ---------------- ##
 
 def get_material_path():
     """
@@ -49,36 +51,39 @@ def set_material_path(path):
 def get_materials_default():
     return os.path.dirname(__file__) + "/LaserParams/material_profiles/default.csv"
 
-def get_origami_dir_default():
-    return os.path.dirname(__file__) + "/Origamis/origami_saves/"
 
-def get_origami_dir():
+## ---------------- Output path ---------------- ##
+
+def get_output_path():
     """
-        get the path of origami directory
+        get output path
     """
     config = _get_config()
-    origami_path = config["origami_path"]
-    if origami_path == "":
-        origami_path = get_origami_dir_default()
-        config["origami_path"] = origami_path
+    output_path = config["output_path"]
+    if output_path == "":
+        output_path =  os.path.expanduser("~") + "/ot_output/"
+        os.makedirs(output_path, exist_ok=True)
+        config["output_path"] = output_path
         _set_config(config)
-    if not os.path.exists(origami_path):
-        raise FileNotFoundError(f"Le path {origami_path} n'existe pas")
-    return origami_path
+    if not os.path.exists(output_path):
+        raise FileNotFoundError(f"Path to {output_path} does not exist")
+    return output_path
 
-def set_origami_dir(path):
+def set_output_path(path, create_if_not_exists : bool = False):
     """
-        change the directory path for origami
+        change output path
     """
     if not os.path.exists(path):
-        raise FileNotFoundError(f"Le path {path} n'existe pas")
+        if create_if_not_exists:
+            os.makedirs(path, exist_ok=True)
+        else:
+            raise FileNotFoundError(f"Path to {path} does not exist")
     config = _get_config()
     if path[-1] != "/":
         path += "/"
-    config["origami_path"] = path
-    print(f"The path for origami file is now {path}")
+    config["output_path"] = path
+    print(f"The path for output file is now {path}")
     _set_config(config)
-
 
 
 # from .decoupe_laser import *

@@ -41,8 +41,8 @@ You can also use the following methods:
    :toctree: generated/
    :nosignatures:
 
-   Vec.from_2points
    Vec.from_list
+   Vec.from_2points
    Vec.from_angle
    Point.from_homogeneous
 
@@ -86,3 +86,4 @@ You can also use the following methods:
       >>> p = Point.from_homogeneous([2, 4, 2])
       >>> print(p)
       Point(1.0, 2.0)
+

@@ -1,6 +1,6 @@
 from .surface import *
 from typing import Sequence
-from stl import mesh
+from stl import mesh, stl
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 
@@ -33,7 +33,7 @@ class Volume():
         return Volume([point.copy() for point in self])
     
 
-    def mesh_3D(self):
+    def mesh_3D(self) -> mesh.Mesh:
         """Create a 3D mesh representation of the volume."""
         
         surfaces = []
@@ -44,7 +44,7 @@ class Volume():
             for j in range(3):
                 volume_mesh.vectors[i][j] = surface[j].as_array() # type: ignore
         
-        return volume_mesh
+        return volume_mesh # type: ignore
     
     def __str__(self):
         """String representation of the volume."""

@@ -5,41 +5,39 @@ import json
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-from matplotlib.patches import Patch
-from scipy.optimize import minimize, minimize_scalar 
-from scipy.differentiate import derivative
+from scipy.optimize import minimize_scalar 
 
 from ..Geometry import *
 from ..Utils._types import Number
-from ..Utils import rad2deg, deg2rad, rgb_vals_to_hex, deriv_fun
-from .. import get_origami_dir
+from ..Utils import rad2deg, deg2rad, rgb_vals_to_hex, deriv_fun, seed_from_string
+from . import get_origami_saves_dir
+from .. import get_output_path
 from ..Pattern import Pattern, base_flap_pattern
 from ..LaserParams import ParamList
 from ._energy_utils import general_U_rot, general_U_trac, general_dU_trac, general_dU_rot, general_d2U_rot, general_d2U_trac
 
 
-ORIGAMI_DIR_PATH = get_origami_dir()
+ORIGAMI_DIR_PATH = get_origami_saves_dir()
+OUTPUT_DIR_PATH = get_output_path()
 
 
 @dataclass
-class TDK:
+class KTower:
     """
-    Class for a Kresling tower
+    Class representing a Kresling tower (KT) with its geometric parameters and methods to compute its properties. see :ref:`KTower` for more informations
     """
-    n : int
-    l : Number
-    b : Number
-    r : Number
-    h1 : Number
-    h2 : Number
-    m : Number = 1
-    a : Number = 0
-    r_p : Number = 0
-    nb_stable : int = 2
+    n : int # number of constructing motif
+    l_0 : Number # length of the valley fold
+    b_0 : Number # length of the mountain fold
+    r : Number # radius of cylinder in wich the tower is inscribed
+    h1 : Number # first stable height
+    h2 : Number # second stable height
+    m : Number = 1 # ratio between the upper and lower radius of the tower
+    c : Number = 1.0 # direction of rotation (1 -> trigonometric, -1 -> clockwise) 
+    e_p : Number = 0.5 # height of a panel
     name : str = ""
-    color : str = "cyan"
+    color : str = ""
     inversed : bool = False
-    chiral : bool = False
     k_comp : list[Number] = field(default_factory=list)
     k_tor : list[Number] = field(default_factory=list)
     U_raid = [general_U_rot, general_U_trac]
@@ -47,37 +45,49 @@ class TDK:
     d2U_raid = [general_d2U_rot, general_d2U_trac]
 
     def __post_init__(self):
+        """
+            Initialise the Kresling tower with its parameters and compute derived properties such as minimum height, fold lengths, and angles. If certain parameters are not provided, they are calculated based on the given values.
+        """
+        # Set default name if not provided
         if self.name == "":
-            self.name = f"TDK_{self.n}_{int(self.l * 10) / 10}_{int(self.b * 10) / 10}_{int(self.r * 10) / 10}_{int(self.m * 100) / 100}"
+            self.name = f"KTower_{self.n}_{int(self.l_0 * 10) / 10}_{int(self.b_0 * 10) / 10}_{int(self.r * 10) / 10}_{int(self.m * 100) / 100}"
 
-        if self.l ** 2 - 4 * self.r ** 2 < 0 :
-            self.h_min = 0
-        else: 
-            self.h_min = np.sqrt(self.l ** 2 - 4 * self.r ** 2)
-        
-        if self.a == 0:
-            self.a = 2 * self.r * np.sin(np.pi / self.n)
+        # Useful parameters
+        self.a = 2 * self.r * np.sin(np.pi / self.n)
+        self.r_p = self.b_0 * np.sin(alkashi_angle(self.a, self.b_0, self.l_0))
 
-        if self.r_p == 0:
-            self.r_p = self.b * np.sin(alkashi_angle(self.a, self.b, self.l))
-
+        # set default values for k_comp and k_tor if they are empty
         if self.k_tor == []:
-            self.k_tor = [0.0000178 * 0.6]
+            self.k_tor = [0.0]
         
         if self.k_comp == []:
-            self.k_comp = [1]
+            self.k_comp = [1.0]
 
-        if self.color == "cyan":
-            rng_gen = np.random.default_rng(hash(self.name) % (2**32))
+        # set default color if not provided. The color is generated based on the tower's name to ensure consistency across different runs.
+        if self.color == "":
+            seed = seed_from_string(self.name)
+            rng_gen = np.random.default_rng(seed=seed)
             self.color = rgb_vals_to_hex((int(rng_gen.integers(0, 255)), int(rng_gen.integers(0, 255)), int(rng_gen.integers(0, 255))))
-        temp_acos = np.arccos((self.l**2 - self.b**2)/(4*self.m*self.r**2*np.sin(np.pi/self.n)))
-        self.phi_1 = np.pi/2 + temp_acos
-        self.phi_2 = np.pi/2 - temp_acos
+
+
+        # Compute maximum angle and height based on the tower's geometry. These values are derived from the number of folds, fold lengths, and radius, and they represent the limits of the tower's stable configurations.
+        self.max_phi = np.pi/self.n * (self.n - 1)
+        self.max_h = np.sqrt(self.b_0**2 - self.r ** 2 * (self.m-1)**2)
+
+        # Compute angles phi_1 and phi_2 based on the tower's geometry. These angles are derived from the lengths of the folds and the radius of the cylinder in which the tower is inscribed. They represent the angular positions of the two stable configurations of the tower.
+        if self.h1 != self.h2:
+            temp_acos = np.arccos((self.l_0**2 - self.b_0**2)/(4*self.m*self.r**2*np.sin(np.pi/self.n)))
+            self.phi_1 = np.pi/2 + temp_acos
+            self.phi_2 = np.pi/2 - temp_acos
+        else :
+            self.phi_1 = self.phi_num(self.h1)
+            self.phi_2 = self.phi_1
 
         self.verbose = False
         self.patron = None
         self.attache = None
         self.volume = None
+
 
     @classmethod
     def from_eta(cls, l, b, n, r, m=1.0, name=""):
@@ -97,27 +107,29 @@ class TDK:
         m : Number, optional
             ratio between the upper and lower radius of the tower (default is 1.0)
         name : str, optional
-            name of the tower (default is TDK_{n}_{l}_{b}_{r}_{m})
+            name of the tower (default is KTower_{n}_{l}_{b}_{r}_{m})
         
         Returns
         -------
-        TDK
+        KT
             Kresling tower with the given parameters
         
         Examples        
         --------
-        >>> TDK.from_eta(202.2, 174.6, 8, 90, 1.0)
-        TDK(n=8, l=202.2, b=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, nb_stable=2, name='TDK_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
+        >>> KTower.from_eta(202.2, 174.6, 8, 90, 1.0)
+        KTower(n=8, l=202.2, b=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, name='KTower_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
 
         """
 
+        # Calculation of intermediate lengths and parameters
         a = 2 * r * np.sin(np.pi / n)
         r_p = np.sqrt(b**2 - ((l**2-a**2-b**2)/(2*a))**2)
         x0 = r * np.cos(np.pi / n)
         xC2 = m**2*r**2 - ((l**2 - b**2) / (2 * a))**2
+
         if xC2 < 0:
             print("La tour n'a pas de position stable")
-            return cls(n, l, b, r, 0, 0, m, a, r_p, 0, name)
+            return cls(n, l, b, r, 0, 0, m, a, r_p, name)
         xC = np.sqrt(xC2)
         
 
@@ -125,24 +137,41 @@ class TDK:
 
         if (x0 + xC)**2 > r_p**2:
             h1 = 0
-            nb_stable = 1
         else :
             h1 = np.sqrt(r_p**2 - (x0 + xC)**2)
-            nb_stable = 2
 
-        return cls(n, l, b, r, h1, h2, m, a, r_p, nb_stable, name) 
+        return cls(n, l, b, r, h1, h2, m, a, r_p, name) 
     
     @classmethod
-    def from_n_r_h(cls, n, r, h1, h2, nb_stables=2, m=1.0, name=""):
+    def from_n_r_h(cls, n, r, h1, h2, m=1.0, name=""):
         """
-        Create a Kresling tower from n, r, h1, h2
-        :param n: number of folds
-        :param r: radius of the folds
-        :param h1: height of the first floor
-        :param h2: height of the second floor
-        :param nb_stables: number of stable positions
-        :param name: name of the tower
-        :return: Kresling tower
+        Create a Kresling tower from n, r, h1, h2, m
+
+        Parameters
+        ----------
+        l : Number
+            length of the valley fold
+        b : Number
+            length of the mountain fold
+        n : int
+            number of elementary pattern
+        r : Number
+            radius of the folds
+        m : Number, optional
+            ratio between the upper and lower radius of the tower (default is 1.0)
+        name : str, optional
+            name of the tower (default is KTower_{n}_{l}_{b}_{r}_{m})
+        
+        Returns
+        -------
+        KTower
+            Kresling tower with the given parameters
+        
+        Examples        
+        --------
+        >>> KTower.from_eta(202.2, 174.6, 8, 90, 1.0)
+        KTower(n=8, l=202.2, b=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, name='KTower_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
+
         """
         if h1 > h2:
             h1, h2 = h2, h1
@@ -157,9 +186,8 @@ class TDK:
         
         if h1 <= 0:
             h1 = 0
-            nb_stables = 1
 
-        return cls(n, l, b, r, h1, h2, m, nb_stable=nb_stables, name=name) # type: ignore
+        return cls(n, l, b, r, h1, h2, m, name=name) # type: ignore
 
 
     @classmethod
@@ -187,7 +215,7 @@ class TDK:
         :param d: dictionary with the parameters of the tower
         :return: Kresling tower
         """
-        return cls(d["n"], d["l"], d["b"], d["r"], d["h1"], d["h2"], d["m"], d["a"], d["r_p"], d["nb_stable"], name, d["color"], d["inversed"], d["chiral"]) 
+        return cls(d["n"], d["l"], d["b"], d["r"], d["h1"], d["h2"], d["m"], d["chiral"], name, d["color"], d["inversed"]) 
 
 
     @classmethod
@@ -262,7 +290,7 @@ class TDK:
         return self.__str__()
 
     def copy(self):
-        return TDK(self.n, self.l, self.b, self.r, self.h1, self.h2, self.m, self.a, self.r_p, self.nb_stable, self.name + "_copy", self.color, self.inversed, self.chiral, self.k_comp, self.k_tor)
+        return KTower(self.n, self.l, self.b, self.r, self.h1, self.h2, self.m, self.a, self.r_p, self.name + "_copy", self.color, self.inversed, self.c, self.k_comp, self.k_tor)
 
     def set_k_raid(self, k_tor : list[Number] = [0.0000178 * 0.6], k_comp : list[Number] = [1.0]):
         self.k_tor = k_tor
@@ -314,7 +342,7 @@ class TDK:
 
     def phi_num(self, h):
         # return min_search(self.phi(h), lambda phi : self.U(phi, h))
-        return minimize_scalar(lambda phi : self.U(phi, h), bounds=(0, np.pi)).x # type: ignore
+        return minimize_scalar(lambda phi : self.U(Point(phi, h)), bounds=(0, self.max_phi)).x # type: ignore
 
 
     def h(self, phi):
@@ -348,10 +376,10 @@ class TDK:
     # parametres des tours fabriquees par J. Berre
     @staticmethod
     def tours_john(i : int) : 
-        tours = [TDK(8, 202.2, 174.6, 90, 106.3, 166.3), 
-                TDK(8, 174.2, 139.1, 90, 41.5, 124.7),
-                TDK(8, 183.5, 148.5, 90, 80.0, 130.0),
-                TDK(12, 210.2, 186.5, 100, 106.3, 166.3)]
+        tours = [KTower(8, 202.2, 174.6, 90, 106.3, 166.3), 
+                KTower(8, 174.2, 139.1, 90, 41.5, 124.7),
+                KTower(8, 183.5, 148.5, 90, 80.0, 130.0),
+                KTower(12, 210.2, 186.5, 100, 106.3, 166.3)]
         return tours[i]
 
 
@@ -366,10 +394,9 @@ class TDK:
             "m": self.m,
             "a": self.a,
             "r_p": self.r_p,
-            "nb_stable": self.nb_stable, 
             "color": self.color,
             "inversed": self.inversed,
-            "chiral": self.chiral,
+            "chiral": self.c,
         }
 
     # sauvegarde la tour dans un fichier
@@ -413,7 +440,7 @@ class TDK:
             towers = json.load(f)
             if name not in towers.keys():
                 raise NameError("La tour n'existe pas")
-            return TDK.from_dict(towers[name], name)
+            return KTower.from_dict(towers[name], name)
     
     @staticmethod
     def names(path = ""):
@@ -769,9 +796,12 @@ class TDK:
 
     #----------- Energy and forces --------------
 
-    def U(self, phi, h):
+    def U(self, pos) -> Number:
         U_r = self.U_raid[0](self.k_tor)
         U_t = self.U_raid[1](self.k_comp)
+
+        phi, h = pos
+        phi = abs(phi)
 
         # def torsion_energy(theta, dtheta, theta_coll = deg2rad(30)):
         #     k_coll = 1000 * self.k_tor
@@ -797,11 +827,26 @@ class TDK:
         n = self.n
         # print(f"dl : {dl}, db : {db}, dtheta_a : {dtheta_a}, dtheta_ah : {dtheta_ah}, dtheta_b : {dtheta_b}, dtheta_l : {dtheta_l}")
 
+        if len(self.k_comp) == 2 or len(self.k_comp) == 4:
+            k_crit = self.k_comp[-1]
+        else :
+            k_crit = self.k_comp[0] * 10
 
-        return n * (U_t(l, self.l) + U_t(b, self.b) + U_r(theta_a, [np.pi/2, theta_crit]) * self.a + U_r(theta_ah, [np.pi/2, theta_crit]) * self.a * self.m + U_r(theta_b,[np.pi, theta_crit]) * self.b + U_r(theta_l, [np.pi, theta_crit]) * self.l) # type: ignore
+        height_energy =  k_crit * (self.ep - h)**2 if h < self.ep else 0
 
-    def U_h(self, h):
-        return minimize_scalar(lambda phi : self.U(phi, h), bounds=(0, np.pi - np.pi/self.n)).fun # type: ignore
+        U_c = n * (U_t(l, self.l) + U_t(b, self.b)) # type: ignore
+        U_tor = n * (U_r(theta_a, [np.pi/2, theta_crit]) * self.a + U_r(theta_ah, [np.pi/2, theta_crit]) * self.a * self.m + U_r(theta_b,[np.pi, theta_crit]) * self.b + U_r(theta_l, [np.pi, theta_crit]) * self.l) # type: ignore
+
+        # print(f"U_c : {U_c}, U_tor : {U_tor}, height_energy : {height_energy}")
+
+        return U_c + U_tor + height_energy # type: ignore
+
+    def U_h(self, h) -> tuple[Number, Number]:
+        minimized = minimize_scalar(lambda phi : self.U(Point(phi, h)), bounds=(0, self.max_phi))
+        return minimized.fun, minimized.x # type: ignore
+
+    def U_phi(self, phi) -> Number:
+        return minimize_scalar(lambda h : self.U(Point(phi, h)), bounds=(0, self.max_h)).fun # type: ignore
 
     def deriv_U_h(self, h):
     # def deriv_U_h(self, phi, h):
@@ -834,7 +879,9 @@ class TDK:
         return n * (dU_t(l, dl_dh, self.l) + dU_t(b, db_dh, self.b) + dU_r(theta_a, dth_a_dh, [np.pi/2, deg2rad(15)]) * self.a + dU_r(theta_ah, dth_ah_dh, [np.pi/2, deg2rad(15)]) * self.a * self.m + dU_r(theta_b, dth_b_dh, [np.pi, deg2rad(15)]) * self.b + dU_r(theta_l, dth_l_dh, [np.pi, deg2rad(15)]) * self.l) #type: ignore
 
 
-    def deriv_U_phi(self, phi, h):
+    def deriv_U_phi(self, pos):
+        phi, h = pos
+
         l = self.l_dep(phi, h) 
         dl_dphi = self.deriv_l_phi(phi, h)
         b = self.b_dep(phi, h) 
@@ -897,10 +944,10 @@ class TDK:
         curve = []
         for x in x_values:
             if rotation :
-                h = minimize_scalar(lambda h : self.U(x, h), self.h(x), bounds=(0, self.b)).x # type: ignore
+                h = minimize_scalar(lambda h : self.U(Point(x, h)), self.h(x), bounds=(0, self.max_h)).x # type: ignore
                 curve.append([x, h])
             else:
-                phi = minimize_scalar(lambda phi : self.U(phi, x), self.phi(x), bounds=(0, 2 * np.pi)).x # type: ignore
+                phi = minimize_scalar(lambda phi : self.U(Point(phi, x)), self.phi(x), bounds=(0, self.max_phi)).x # type: ignore
                 curve.append([phi, x])
 
         curve = np.array(curve)
@@ -919,23 +966,22 @@ class TDK:
     def show_graph(self, type : str, height_abscisse = True):
         y_label = ""
         if height_abscisse:
-            x_values = np.linspace(0.1, self.b*0.9, 100)
+            x_values = np.linspace(0.1, self.max_h*0.9, 100)
         else:
-            x_values = np.linspace(0, np.pi, 100)
+            x_values = np.linspace(0, self.max_phi, 100)
 
         curve = self.find_curve(x_values , rotation=not height_abscisse)
         
         if type == "energy":
             y_label = "U"
-
-            plt.plot(x_values if height_abscisse else rad2deg(x_values), self.U(curve[:, 0], curve[:, 1]))
+            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.U(Point(curve[i][0], curve[i][1])) for i in range(len(curve))]) # type: ignore
             plt.xlabel("phi (rad)" if not height_abscisse else "h (mm)")
             plt.title(f"Energy curve for {self.name}")
         elif type == "force":
             y_label = "dU/dh" if height_abscisse else "dU/dphi"
 
             # plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 0], curve[i, 1]) for i in range(len(curve))] if height_abscisse else self.deriv_U_phi(curve[:, 0], curve[:, 1]))
-            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 1]) for i in range(len(curve))] if height_abscisse else self.deriv_U_phi(curve[:, 0], curve[:, 1]))
+            plt.plot(x_values if height_abscisse else rad2deg(x_values), [self.deriv_U_h(curve[i, 1]) for i in range(len(curve))] if height_abscisse else [self.deriv_U_phi(Point(curve[i][0], curve[i][1])) for i in range(len(curve))])
             plt.xlabel("phi (rad)" if not height_abscisse else "h (mm)")
             plt.title(f"Force curve for {self.name}")
         elif type == "stiffness":
@@ -1358,7 +1404,7 @@ class TDK:
         self.patron.show() # type: ignore
 
     ## TODO : add m for certains 
-    def create_3D(self, h_rep : Number | None = None, phi_rep : Number | None = None, type : int = 0, fold_pc : Number = 100, ep_tot : Number = 0, side : int=0, h_constr : Number | None = None, e_pp = 0.5, rotation : Number = 0):
+    def create_3D(self, h_rep : Number | None = None, phi_rep : Number | None = None, **options):
         """
         type :
             0 => les plis ne sont pas des bonnes longuers (utilisation de phi)
@@ -1371,21 +1417,34 @@ class TDK:
         ep_tot : epaisseur pour le calcul (e)
         """
 
+
+
         # ------ Value initialisation -----
         if h_rep is None:
             h_rep = self.h1
-        if h_constr is None:
-            h_constr = h_rep
 
-        gamma = np.pi / self.n
+        default_options = {"type": 0, "fold_pc": 100, "ep": 0, "decal": 0, "ep_tot": 0, "side": 0, "h_constr": h_rep, "rotation": 0}
+        for key in default_options: # set default values for missing options
+            if key not in options or options[key] is None:
+                options[key] = default_options[key]
+
+        type = options["type"]
+        fold_pc = options["fold_pc"]
+        e_pp = options["ep"]
+        decal = options["decal"]
+        ep_tot = options["ep_tot"]
+        side = options["side"]
+        h_constr = options["h_constr"]
+        rotation = options["rotation"]
+
+
+
+        gamma = self.c * np.pi / self.n
         if phi_rep is None:
             phi = self.phi(h_rep)
         else:
             phi = phi_rep
-
-        if self.chiral:
-            gamma = -gamma
-            phi = -phi
+        phi = self.c * phi
 
         r = self.r * self.m if self.inversed else self.r
         m = 1 / self.m if self.inversed else self.m 
@@ -1501,22 +1560,32 @@ class TDK:
         return verts  
 
 
-    def create_volume(self, h_rep : Number | None = None, phi_rep : Number | None = None, constr_type : int =0, fold_pc : Number =100, ep : Number =0, decal : Number=0, ep_tot : Number =0, side : int =0, h_constr : Number | None = None, rotation : Number = 0):
-        
+    def create_volume(self, h_rep : Number | None = None, phi_rep : Number | None = None, **options): 
+                    #   constr_type : int =0, fold_pc : Number =100, ep : Number =0, decal : Number=0, ep_tot : Number =0, side : int =0, h_constr : Number | None = None, rotation : Number = 0):
+        """
+        option: 
+            constr_type : int =0, fold_pc : Number =100, ep : Number =0, decal : Number=0, ep_tot : Number =0, side : int =0, h_constr : Number | None = None, rotation : Number = 0
+        """
+
         if h_rep is None:
             h_rep = self.h1
-        # 
-        if h_constr is None:
-            h_constr = h_rep
+        
+        default_options = {"constr_type": 0, "fold_pc": 100, "ep": 0, "decal": 0, "ep_tot": 0, "side": 0, "h_constr": h_rep, "rotation": 0}
+
+        for key in default_options: # set default values for missing options
+            if key not in options or options[key] is None:
+                options[key] = default_options[key]
         
         if phi_rep is None:
-            phi_rep = self.phi(h_rep)
+            phi_rep = self.phi_num(h_rep)
 
         # print(f"Creating volume with h_rep : {h_rep}, phi_rep : {phi_rep}, constr_type : {constr_type}, fold_pc : {fold_pc}, ep : {ep}, decal : {decal}, ep_tot : {ep_tot}, side : {side}, h_constr : {h_constr}, flat : {flat}, rotation : {rotation}, chiral : {chiral}")
 
-        verts = self.create_3D(h_rep, phi_rep, constr_type, fold_pc, ep_tot - ep, side, h_constr, ep, rotation)
+        verts = self.create_3D(h_rep, phi_rep, **options)
 
         # Add thickness to the volume
+        ep = options["ep"]
+        decal = options["decal"]
         if ep == 0:
             volume = Volume(verts)
         else:
@@ -1549,7 +1618,7 @@ class TDK:
             h = self.h2
 
         if self.volume is None or recreate:
-            self.volume = self.create_volume(h, phi, constr_type, fold_pc, ep, rotation=rotation)
+            self.volume = self.create_volume(h, phi, constr_type=constr_type, fold_pc=fold_pc, ep=ep, rotation=rotation)
         
         if translation != 0:
             self.volume.translate(Vec(0, 0, translation))
@@ -1585,6 +1654,7 @@ class TDK:
         ax.set_xlabel('X')
         ax.set_ylabel('Y')
         ax.set_zlabel('Z') # type: ignore
+        ax.grid(False)
 
         ax.azim = camera_pos[0] # type: ignore
         ax.dist = camera_pos[1] # type: ignore
@@ -1619,7 +1689,7 @@ class TDK:
         
         ax_3D.set(xlim3d=(-self.r, self.r), xlabel='X')
         ax_3D.set(ylim3d=(-self.r, self.r), ylabel='Y')
-        ax_3D.set(zlim3d=(0, self.b), zlabel='Z')
+        ax_3D.set(zlim3d=(0, self.max_h), zlabel='Z')
         ax_3D.set_xticks(np.linspace(-self.r, self.r, 5))
         ax_3D.set_yticks(np.linspace(-self.r, self.r, 5))
         ax_3D.set_aspect('equal')
@@ -1666,7 +1736,7 @@ class TDK:
         if h is None:
             h = self.h1
         if self.volume is None or recreate:
-            self.volume = self.create_volume(h, constr_type, fold_pc, ep, rotation=rotation) 
+            self.volume = self.create_volume(h, constr_type=constr_type, fold_pc=fold_pc, ep=ep, rotation=rotation) 
         volume_mesh = self.volume.mesh_3D()
         if name == "":
             name = self.name

@@ -1,4 +1,7 @@
 .vscode/
 doc/sphinx/.venv/
 doc/sphinx/build/
+doc/sphinx/source/api/Origamis/generated/
 doc/sphinx/memo.txt
+src/origami_tools/Origamis/origami_saves/config.json
+src/origami_tools/config.json

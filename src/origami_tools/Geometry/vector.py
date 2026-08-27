@@ -70,6 +70,16 @@ class Vec(list):
             angle = np.radians(angle)
         return cls(length * np.cos(angle), length * np.sin(angle))
 
+    @classmethod
+    def sum(cls, list_vec):
+        """Calculate the sum of two vectors."""
+        if not isinstance(list_vec, list):
+            raise TypeError("Expected a list of Vec objects")
+        res = cls(0, 0) if list_vec[0].dimension == 2 else cls(0, 0, 0)
+        for v in list_vec:
+            res = res + v
+        return res
+
     def __post_init__(self):
         if self.z is not None:
             self.dimension = 3
@@ -133,6 +143,8 @@ class Vec(list):
                 return type(self)(self[0] + other, self[1] + other, self[2] + other)
         raise TypeError("Expected a Vec object")
 
+
+
     def __sub__(self, other):
         return self.__add__(-other)
 
@@ -194,6 +206,11 @@ class Vec(list):
     def as_array(self):
         """Convert the point to a numpy array."""
         return np.array([self[0], self[1], self[2]]) if self.dimension == 3 else np.array([self[0], self[1]])
+
+    def as_list(self):
+        """Convert the point to a list."""
+        return [self[0], self[1], self[2]] if self.dimension == 3 else [self[0], self[1]]
+
 
     def copy(self):
         """Create a copy of the vector."""
@@ -390,6 +407,9 @@ class Point(Vec):
         else:
             return f"Point({self[0]:.{3}f}, {self[1]:.{3}f}, {self[2]:.{3}f})"
 
+    def __repr__(self):
+        return self.__str__()
+    
     def as_homogeneous(self):
         """Convert the vector to a homogeneous coordinate."""
         if self.dimension == 2:
