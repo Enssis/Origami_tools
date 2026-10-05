@@ -6,3 +6,4 @@ numpy-stl >= 3.0
 prettytable >= 0.7
 svglib >= 0.9.3
 reportlab >= 3.6.12
+"rich[jupyter]" >=15.0.0

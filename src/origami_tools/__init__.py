@@ -61,7 +61,7 @@ def get_output_path():
     config = _get_config()
     output_path = config["output_path"]
     if output_path == "":
-        output_path =  os.path.expanduser("~") + "/ot_output/"
+        output_path =  os.path.expanduser("~") + "\\ot_output\\"
         os.makedirs(output_path, exist_ok=True)
         config["output_path"] = output_path
         _set_config(config)

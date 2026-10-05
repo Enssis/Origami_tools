@@ -1,4 +1,5 @@
 import numpy as np
+from ..Utils._types import Number
 
 def merge_close_points(points, tol=1e-6):
     result = []
@@ -13,14 +14,14 @@ def alkashi(ac, bc, c):
     return np.sqrt(ac**2 + bc**2 - 2 * ac * bc * np.cos(c))
 
 # application du theoreme d'alkashi pour trouver l'angle
-def alkashi_angle(ac, bc, ab):
+def alkashi_angle(ac : Number, bc : Number, ab : Number):
     """
     Calculate the angle opposite to side ab in a triangle with sides ac and bc.
     """
     return np.arccos((ac**2 + bc**2 - ab**2) / (2 * ac * bc))
 
 # calcul d'aire d'un triangle a partir de ses 3 cotes
-def area_triangle(a, b, c):
+def area_triangle(a : Number, b : Number, c : Number):
     s = (a + b + c) / 2
     return np.sqrt(s * (s - a) * (s - b) * (s - c))
 

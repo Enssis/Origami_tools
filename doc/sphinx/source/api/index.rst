@@ -19,5 +19,5 @@ Origami tools API Reference
    :maxdepth: 1
 
    Origamis/generic_functions
-   Origamis/kresling
-   Origamis/kresling_asm
+   Origamis/KO
+   Origamis/KOSA

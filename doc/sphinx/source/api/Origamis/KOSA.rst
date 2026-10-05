@@ -1,12 +1,12 @@
-.. _KTAssembly:
+.. _KOSA:
 
-Kresling Tower assembly
-========================
+Kresling Origami Serial Assembly (KOSA)
+========================================
 
 .. currentmodule:: origami_tools.Origamis
 
 
-The class :class:`KTAssembly` represent for now only a coaxial serial assembly of Kresling Towers :class:`KTower`. In the future, it will be extend to the creation of more complex assemblies combining serial and parallel assemblies.
+The class :class:`KOSA` represent for now only a coaxial serial assembly of Kresling Origamis :class:`KOrigami`. In the future, it will be extend to the creation of more complex assemblies combining serial and parallel assemblies.
 
 The objective of this class is to analyse how these assemblies behaves.
 
@@ -17,10 +17,10 @@ Creation
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly
-   KTAssembly.load
-   KTAssembly.from_dict
-   KTAssembly.copy
+   KOSA
+   KOSA.load
+   KOSA.from_dict
+   KOSA.copy
 
 
 Save or export 
@@ -30,9 +30,9 @@ Save or export
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.as_dict
-   KTAssembly.as_csv
-   KTAssembly.save
+   KOSA.as_dict
+   KOSA.as_csv
+   KOSA.save
 
 
 Representations
@@ -42,9 +42,9 @@ Representations
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.show_3D
-   KTAssembly.create_volumes
-   KTAssembly.polygons_from_pos
+   KOSA.show_3D
+   KOSA.create_volumes
+   KOSA.polygons_from_pos
 
 
 Configurations
@@ -56,11 +56,11 @@ Configurations
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.phis_config
-   KTAssembly.phis_full_extended
-   KTAssembly.phis_full_contracted
-   KTAssembly.min_phi_stable
-   KTAssembly.max_phi_stable
+   KOSA.phis_config
+   KOSA.phis_full_extended
+   KOSA.phis_full_contracted
+   KOSA.min_phi_stable
+   KOSA.max_phi_stable
 
 **Control with height :**
 
@@ -68,11 +68,14 @@ Configurations
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.heights_config
-   KTAssembly.heights_full_extended
-   KTAssembly.heights_full_contracted
-   KTAssembly.min_height_stable
-   KTAssembly.max_height_stable
+   KOSA.heights_config
+   KOSA.heights_full_extended
+   KOSA.heights_full_contracted
+   KOSA.min_height_stable
+   KOSA.max_height_stable
+   KOSA.max_height
+   KOSA.min_height
+   KOSA.pos_from_heights
 
 Energy and derivatives
 ----------------------
@@ -83,8 +86,8 @@ Energy and derivatives
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.U
-   KTAssembly.U_constrained_phi_h
+   KOSA.U
+   KOSA.U_constrained_phi_h
 
 
 **Height dependant**
@@ -95,10 +98,10 @@ These function depend on the height of each tower, and minimise the energy using
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.U_h
-   KTAssembly.U_constrained_h
-   KTAssembly.dU_dh
-   KTAssembly.d2U_dh2
+   KOSA.U_h
+   KOSA.U_constrained_h
+   KOSA.dU_dh
+   KOSA.d2U_dh2
 
 
 **Rotation dependant**
@@ -109,10 +112,10 @@ These function depend on the rotation of each tower, and minimise the energy usi
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.U_phi
-   KTAssembly.U_constrained_phi
-   KTAssembly.dU_dphi
-   KTAssembly.d2U_dphi2
+   KOSA.U_phi
+   KOSA.U_constrained_phi
+   KOSA.dU_dphi
+   KOSA.d2U_dphi2
 
 
 Calculation of the movement of the assembly
@@ -122,10 +125,10 @@ Calculation of the movement of the assembly
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.bifurcation_translation
-   KTAssembly.movement_translation
-   KTAssembly.movement_rotation
-   KTAssembly.movement_rot_trans
+   KOSA.bifurcation_translation
+   KOSA.movement_translation
+   KOSA.movement_rotation
+   KOSA.movement_rot_trans
 
 
 
@@ -136,5 +139,5 @@ Show the movement of the assembly
    :toctree: generated/
    :nosignatures:
 
-   KTAssembly.graph_bifurcations
-   KTAssembly.show_tower_movement
+   KOSA.graph_bifurcations
+   KOSA.show_tower_movement

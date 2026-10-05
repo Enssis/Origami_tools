@@ -354,6 +354,13 @@ class Vec(list):
         else:
             return ax
 
+    def linear_interpolation(self, other : 'Vec', t : float | int):
+        """Linear interpolation between two points."""
+        if not isinstance(other, Vec):
+            raise TypeError("Expected a Vec object")
+        if self.dimension != other.dimension:
+            raise ValueError("Vectors must have the same dimension")
+        return type(self).from_list((1 - t) * self + t * other)
 
 class Point(Vec):
     """ A class representing a Point in 2D or 3D space. 
