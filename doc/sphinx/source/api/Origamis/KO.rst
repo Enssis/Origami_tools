@@ -71,9 +71,10 @@ Kresling tower creation
    :toctree: generated/
    :nosignatures:
 
-   KOrigami.from_n_r_h
-   KOrigami.from_eta
-   KOrigami.from_dh_dphi_n_r
+   KOrigami.from_h1_h2
+   KOrigami.from_l0_b0
+   KOrigami.from_dh_dphi
+   KOrigami.fromh0_phi0
    KOrigami.random
    KOrigami.load
    KOrigami.from_dict

@@ -309,7 +309,7 @@ class Pattern:
 	def rotate(self, angle, center=None):
 		"""
 			rotate the patron \n
-			angle : angle in degrees \n
+			angle : angle in radians \n
 			center : center of rotation, if None, the center of the patron is used \n
 		"""
 		if center is None:

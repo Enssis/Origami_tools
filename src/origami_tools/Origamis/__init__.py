@@ -83,6 +83,6 @@ from .kresling import *
 from .assembly import *
 
 __all__ = [
-    "KTower",
-    "KTAssembly",
+    "KOrigami",
+    "KOSA",
 ]

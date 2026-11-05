@@ -106,7 +106,7 @@ class KOrigami:
 
 
     @classmethod
-    def from_eta(cls, l_0, b_0, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
+    def from_l0_b0(cls, l_0, b_0, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
         """
         Create a Kresling tower from l_0, b_0, n, r, m
 
@@ -136,7 +136,7 @@ class KOrigami:
         
         Examples        
         --------
-        >>> KOrigami.from_eta(202.2, 174.6, 8, 90, 1.0)
+        >>> KOrigami.from_l0_b0(202.2, 174.6, 8, 90, 1.0)
         KOrigami(n=8, l_0=202.2, b_0=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, name='KOrigami_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
 
         """
@@ -167,7 +167,7 @@ class KOrigami:
         return cls(n, l_0, b_0, r, h1, h2, m, c, e_p, name) 
     
     @classmethod
-    def from_n_r_h(cls, n, r, h1, h2, m=1.0, c=1.0, e_p=0.01, name=""):
+    def from_h1_h2(cls, h1, h2, n, r, m=1.0, c=1.0, e_p=0.01, name=""):
         """
         Create a Kresling tower from n, r, h1, h2, m
 
@@ -197,7 +197,7 @@ class KOrigami:
         
         Examples        
         --------
-        >>> KOrigami.from_eta(202.2, 174.6, 8, 90, 1.0)
+        >>> KOrigami.from_h1_h2(8, 90, 106.3, 166.3, 1.0)
         KOrigami(n=8, l=202.2, b=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, name='KOrigami_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
 
         """
@@ -219,7 +219,7 @@ class KOrigami:
 
 
     @classmethod
-    def from_dh_dphi_n_r(cls, dh, dphi, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
+    def from_dh_dphi(cls, dh, dphi, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
         """
         Create a Kresling tower from dh, dphi, n, r, m
 
@@ -249,7 +249,7 @@ class KOrigami:
         
         Examples
         --------
-        >>> KOrigami.from_dh_dphi_n_r(20, np.pi/4, 8, 90, 1.0)
+        >>> KOrigami.from_dh_dphi(20, np.pi/4, 8, 90, 1.0)
         KOrigami_8_87.3_73.2_40.0_1.0 : n=8, l=87.357717746622, b=73.27092977505829, r=40, h1=46.568542494923804, h2=66.5685424949238, m=1.0
 
         """
@@ -258,7 +258,7 @@ class KOrigami:
         h1 = (h2_h1_sq - dh**2) / (2 * dh)
         h2 = h1 + dh
 
-        return cls.from_n_r_h(n, r, h1, h2, m=m, c=1.0, e_p=0.5, name=name) 
+        return cls.from_h1_h2(h1, h2, n, r, m=m, c=1.0, e_p=0.5, name=name) 
 
     @classmethod
     def from_dict(cls, d, name=""):
@@ -332,12 +332,12 @@ class KOrigami:
 
             # if the generated parameters are valid, return a new Kresling tower
             if h2**2 - h1**1 < 4 * m*r**2 * np.cos(np.pi / n):
-                return cls.from_n_r_h(n, r, h1, h2, m=m, c=c, name=name) # type: ignore
+                return cls.from_h1_h2(h1, h2, n, r, m=m, c=c, name=name) # type: ignore
         else:
             raise ValueError("Could not generate a random Kresling tower with the given parameters")
 
     @classmethod
-    def from_h0_phi0_n_r(cls, h0, phi0, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
+    def from_h0_phi0(cls, h0, phi0, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
         """
         Create a Kresling tower from h0, phi0, n, r, m like in the papers of Masana et al. 
 
@@ -370,7 +370,7 @@ class KOrigami:
         l0 = A.distance(C)
         b0 = B.distance(C)
         
-        return cls.from_eta(l0, b0, n, r, m=m, c=c, e_p=e_p, name=name) 
+        return cls.from_l0_b0(l0, b0, n, r, m=m, c=c, e_p=e_p, name=name) 
 
 
     # representation de l'objet en chaine de caracteres
@@ -1133,8 +1133,9 @@ class KOrigami:
         minimized = minimize_scalar(lambda phi : self.U(Point(phi, h)), bounds=((0, self.max_phi) if BOUNDED_PHI else (0, 2* np.pi)))
         return minimized.fun, minimized.x # type: ignore
 
-    def U_phi(self, phi) -> Number:
-        return minimize_scalar(lambda h : self.U(Point(phi, h)), bounds=(0, self.max_h)).fun # type: ignore
+    def U_phi(self, phi) -> tuple[Number, Number]:
+        res = minimize_scalar(lambda h : self.U(Point(abs(phi), h)), bounds=(0, self.max_h)) # type: ignore
+        return res.fun, res.x # type: ignore
 
     def dU_h(self, h):
         # if len(h.shape) > 0:
@@ -1185,7 +1186,7 @@ class KOrigami:
 
     def d2_U_h2(self, phi, h):
 
-        return deriv_fun(lambda h : self.dU_h(h), deps=1e-5)(h)
+        return deriv_fun(lambda h : self.dU_h(h), deps=1e-15)(h)
 
         # n = self.n
         # d2U_c = self.d2U_raid[1](self.stiffness_params)
