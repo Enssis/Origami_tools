@@ -1,4 +1,4 @@
-from ._svg_utils import hsv_to_hex, rgb_to_hex, hex_to_rgb, simplifed_hex, mm_str, save_svg, rgb_vals_to_hex, hex_to_hsv
+from ._svg_utils import hsv_to_hex, rgb_to_hex, hex_to_rgb, simplifed_hex, mm_str, save_svg, rgb_vals_to_hex, hex_to_hsv, hex_change_saturation
 from ._types import Number, Group
 
 

@@ -106,9 +106,9 @@ class KOrigami:
 
 
     @classmethod
-    def from_l0_b0(cls, l_0, b_0, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
+    def from_L(cls, L_AC, L_BC, n, r, m=1.0, c=1.0, e_p=0.5, name=""):
         """
-        Create a Kresling tower from l_0, b_0, n, r, m
+        Create a Kresling tower from L_AC, L_BC, n, r, m
 
         Parameters
         ----------
@@ -137,15 +137,15 @@ class KOrigami:
         Examples        
         --------
         >>> KOrigami.from_l0_b0(202.2, 174.6, 8, 90, 1.0)
-        KOrigami(n=8, l_0=202.2, b_0=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, name='KOrigami_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
+        KOrigami(n=8, L_AC=202.2, L_BC=174.6, r=90, h1=106.3, h2=166.3, m=1.0, a=69.28203230275509, r_p=68.28203230275509, name='KOrigami_8_202.2_174.6_90_1.0', color='#d9d9d9', inversed=False, chiral=False)
 
         """
 
         # Calculation of intermediate lengths and parameters
         a = 2 * r * np.sin(np.pi / n)
-        r_p = np.sqrt(b_0**2 - ((l_0**2-a**2-b_0**2)/(2*a))**2)
+        r_p = np.sqrt(L_BC**2 - ((L_AC**2-a**2-L_BC**2)/(2*a))**2)
         x0 = r * np.cos(np.pi / n)
-        xC2 = m**2*r**2 - ((l_0**2 - b_0**2) / (2 * a))**2
+        xC2 = m**2*r**2 - ((L_AC**2 - L_BC**2) / (2 * a))**2
 
         if xC2 < 0:
             raise(ValueError("The provided parameters do not allow for the construction of a Kresling tower. Please check the values of l_0, b_0, n, r, and m."))
@@ -164,19 +164,19 @@ class KOrigami:
         else :
             h1 = np.sqrt(r_p**2 - (x0 + xC)**2)
 
-        return cls(n, l_0, b_0, r, h1, h2, m, c, e_p, name) 
+        return cls(n, L_AC, L_BC, r, h1, h2, m, c, e_p, name) 
     
     @classmethod
     def from_h1_h2(cls, h1, h2, n, r, m=1.0, c=1.0, e_p=0.01, name=""):
         """
-        Create a Kresling tower from n, r, h1, h2, m
+        Create a Kresling tower from n, r, hs1, hs2, m
 
         Parameters
         ----------
-        l : Number
-            length of the valley fold
-        b : Number
-            length of the mountain fold
+        hs1 : Number
+            first stable height
+        hs2 : Number
+            second stable height        
         n : int
             number of elementary pattern
         r : Number
@@ -258,7 +258,7 @@ class KOrigami:
         h1 = (h2_h1_sq - dh**2) / (2 * dh)
         h2 = h1 + dh
 
-        return cls.from_h1_h2(h1, h2, n, r, m=m, c=1.0, e_p=0.5, name=name) 
+        return cls.from_h1_h2(h1, h2, n, r, m=m, c=c, e_p=e_p, name=name) 
 
     @classmethod
     def from_dict(cls, d, name=""):
@@ -367,10 +367,10 @@ class KOrigami:
         B = Point(r * np.cos(np.pi/n), r * np.sin(np.pi/n), 0)
         C = Point(r * np.cos(phi0), r * np.sin(phi0), h0)
 
-        l0 = A.distance(C)
-        b0 = B.distance(C)
+        L_AC = A.distance(C)
+        L_BC = B.distance(C)
         
-        return cls.from_l0_b0(l0, b0, n, r, m=m, c=c, e_p=e_p, name=name) 
+        return cls.from_L(L_AC, L_BC, n, r, m=m, c=c, e_p=e_p, name=name) 
 
 
     # representation de l'objet en chaine de caracteres
@@ -384,7 +384,7 @@ class KOrigami:
     def copy(self):
         return KOrigami(self.n, self.l_0, self.b_0, self.r, self.h1, self.h2, self.m, self.c, self.e_p, self.name + "_copy", self.color, self.inversed, self.stiffness_params)
 
-    def set_stiffness_params(self, k =1.0, k_f1=0.0, k_f3=0.0, J_1=0.0, J_2=0.0, J_3=0.0, J_crit=0.0, theta_crit=0.0, k_crit=10.0, normalize=False):
+    def set_stiffness_params(self, k =1.0, k_f1=0.0, k_f3=0.0, J_1=0.0, J_2=0.0, J_3=0.0, J_crit=0.0, theta_crit=0.0, k_crit=1.0, normalize=False):
         if normalize:
             k_f1=k_f1 / k
             k_f3=k_f3 / k
@@ -405,6 +405,24 @@ class KOrigami:
             "theta_crit" : theta_crit,
             "k_crit" : k_crit
         }
+
+    def set_stiffness_params_dict(self, stiffness_params, normalize = False):
+            
+            keys = ["k", "k_f1", "k_f3", "J_1", "J_2", "J_3", "J_crit", "theta_crit", "k_crit"]
+
+            k = stiffness_params["k"] if "k" in stiffness_params else 1.0
+
+            for key in keys :
+                if key in stiffness_params :
+                    if normalize and not key == "theta_crit":
+                        stiffness_params[key] = stiffness_params[key] / k
+                else :
+                    if key in ["k", "k_crit"]:
+                        stiffness_params[key] = 1.0
+                    else :
+                        stiffness_params[key] = 0.0
+            
+            self.stiffness_params = stiffness_params
 
 
     def stiffness_params_as_list(self):
@@ -462,6 +480,11 @@ class KOrigami:
             return 1
         else:
             return 2
+
+    def get_stable(self, index, analytic = False):
+        if index == 0:
+            return Point(self.phi(self.h1) * self.c, self.h1) if not analytic else Point(self.phi_1 * self.c, self.h1_an)
+        return Point(self.phi(self.h2) * self.c, self.h2) if not analytic else Point(self.phi_2 * self.c, self.h2_an)
 
 
     # calcul de phi_l et phi_b (equations perso)

@@ -70,7 +70,7 @@ def simplifed_hex(hexcolor):
 	Simplify a hex color.
 	"""
 	if len(hexcolor) < 7:
-		raise ValueError("Hex color must be at least 7 characters long")
+		raise ValueError("Hex color must be 7 characters long")
 	if len(hexcolor) != 7 or hexcolor[0] != '#':
 		raise ValueError("Hex color must be in the format #RRGGBB")
 	
@@ -138,3 +138,7 @@ def hex_to_hsv(hex):
 
 	h /= 6
 	return (h, s, v)
+
+def hex_change_saturation(hex, s):
+	(h, _, v) = hex_to_hsv(hex)
+	return hsv_to_hex(h, s, v)

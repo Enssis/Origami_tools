@@ -10,7 +10,7 @@ from scipy.optimize import minimize, minimize_scalar, shgo, root_scalar
 from rich.progress import Progress
 
 from ..Geometry import Point, Vec, Volume, Line
-from ..Utils import min_search, rad2deg, deg2rad, min_search_grad, add_arrow_to_line2D, hex_to_hsv, hsv_to_hex, remove_from_list, even_odd_from_list, deriv_fun
+from ..Utils import min_search, rad2deg, deg2rad, min_search_grad, add_arrow_to_line2D, hex_to_hsv, hsv_to_hex, remove_from_list, even_odd_from_list, deriv_fun, hex_change_saturation
 from .kresling import KOrigami
 from . import get_origami_saves_dir
 from .. import get_output_path
@@ -137,8 +137,6 @@ class KOSA:
             if name not in ko.keys():
                 raise ValueError(f"Le nom {name} n'existe pas dans le fichier {path}")
             return KOSA.from_dict(ko[name])
-
-
 
 
 
@@ -302,6 +300,31 @@ class KOSA:
             json.dump(ko, f, indent=4)
 
         print(f"Assembly {self.name} saved in {path}")
+
+
+    # --------------------- GET AND SET INFORMATIONS DATA ---------------------------------
+    # =====================================================================================
+
+    def stable_positions(self, analytic = False):
+        shape_stables = []
+        for ko in self.ko:
+            shape_stables.append(ko.nb_stable())
+            ko.calculate_stable_heights()
+
+        stables_pos = [] 
+        for i in range(sum(shape_stables)):
+            indexs = np.unravel_index(i, shape_stables)
+            position = Point(0, 0)
+            for ko_i, j in enumerate(indexs):
+                p = self[ko_i].get_stable(j, analytic)
+                position = position + p
+            stables_pos.append(position)
+        return stables_pos
+
+
+    def set_stiffness_from_dict(self, stiffness_params, normalize = False):
+        for ko in self.ko:
+            ko.set_stiffness_params_dict(stiffness_params, normalize)
 
 
 
@@ -1151,7 +1174,7 @@ class KOSA:
         phi0 = phi_tot - np.sum(phi)
         phis = [phi0] 
         phis.extend(np.array(phi))
-        print(f"phi_tot = {phi_tot}, phi0 = {phi0}, phi = {phi}, phis = {phis}")
+        # print(f"phi_tot = {phi_tot}, phi0 = {phi0}, phi = {phi}, phis = {phis}")
         # phis = [phi % (2 * np.pi) for phi in phis] # assure all phis are in [0, 2pi]
 
         return self.U_phi(phis)
@@ -1405,8 +1428,11 @@ class KOSA:
         shape[0] = nb_pts + 1
 
 
-        def get_inter_val(i_ko : int, pc : Number):
-            return self[i_ko].max_h * pc if not rotation else self[i_ko].max_phi * pc
+        def get_inter_val(i_ko : int, pc : Number, xi : Number):
+            # return self[i_ko].max_h * pc if not rotation else self[i_ko].max_phi * pc
+            if xi <1e-15:
+                return 1
+            return min(xi, self[i_ko].max_h) * pc if not rotation else min(xi, self[i_ko].max_phi) * pc
 
         with Progress() as progress:
             
@@ -1420,12 +1446,15 @@ class KOSA:
                 #Principal loop to find the extremums of the energy function for a given total height or rotation xi
                 last_energy = [np.nan for _ in range(nb_pts ** (n_par - 1))]
                 last_y = [[] for _ in range(nb_pts ** (n_par - 1))]
+                l_values = None
                 for i in range(n_loop):
                     progress.update(task, advance=1)
 
                     indexs = list(np.unravel_index(i, shape))
-                    values = [get_inter_val(i_ko, float(index) / nb_pts) for i_ko, index in enumerate(indexs)]
+                    values = [get_inter_val(i_ko, float(index) / nb_pts, xi) for i_ko, index in enumerate(indexs)]
 
+
+                    
                     if sum(values) > xi:
                         continue
 
@@ -1436,7 +1465,6 @@ class KOSA:
 
 
                     last_nrj_index = sum([indexs[j] * nb_pts**(j - 1) for j in range(1, n_par)]) # index of the last energy value in the list of last energy values, used to find the difference between the current energy and the last energy value for each tower 
-
                     if last_energy[last_nrj_index] is np.nan: #if the energy isn't initialized
                         last_energy[last_nrj_index] = energy
                         last_y[last_nrj_index] = y
@@ -1446,7 +1474,7 @@ class KOSA:
                             else :
                                 last_diff[last_nrj_index + j * nb_pts**(n_par - 1)] = energy - last_energy[last_nrj_index-nb_pts**(j-1)]
                     else :
-
+                        # print(i, i_x)
                         diffs = [] 
                         start = False
                         passed = False
@@ -1454,6 +1482,8 @@ class KOSA:
                             if indexs[j] == 0:
                                 diffs.append(-1)
                                 start = True
+                            elif indexs[j] == nb_pts:
+                                diffs.append(1)
                             else :
                                 if j == 0:
                                     diffs.append(energy - last_energy[last_nrj_index])
@@ -1473,7 +1503,7 @@ class KOSA:
                             ext_indexs = indexs.copy()
                             ext_indexs[0] -= 1
 
-                            center_values = [get_inter_val(i_ko, float(index) / nb_pts) for i_ko, index in enumerate(ext_indexs)]
+                            center_values = [get_inter_val(i_ko, float(index) / nb_pts, xi) for i_ko, index in enumerate(ext_indexs)]
 
                             sign0 = last_diff[last_nrj_index]
 
@@ -1515,6 +1545,7 @@ class KOSA:
                                     extremums_pos_stable[i_x].append(extrem_pos)
                                     energy_extremums_stable[i_x].append(nrj_extrem)
                                     nb_stable = max(nb_stable, len(extremums_pos_stable[i_x]))
+                                    # print(nb_stable, extremums_pos_stable[i_x])
                         
                         
                         for j in range(n_par):
@@ -2185,7 +2216,7 @@ class KOSA:
         return correct_pos_extrem
 
 
-    def show_tower_movement(self, x_ax : list[Number] | np.ndarray , curve : list[list[Point]] | list[list[list[Point]]], curve_unstable : list[list[list[Point]]] |None = None,  limit_pts : list[Number] |list[int] | None = None, dynamic="animation", rotation=True, camera_pos_3D = [45, 0, 5], height3Dgraph = 2, show_stability = False, show_arrows = False, hue=200, c_value=1, show_all_bifurcation=False, save=False, verbose = False, save_options = {"path" : "", "name":"", "dpi":100, "time":10, "num_bifurcation":1}, **organisation):
+    def show_tower_movement(self, x_ax : list[Number] | np.ndarray , curve : list[list[Point]] | list[list[list[Point]]], curve_unstable : list[list[list[Point]]] |None = None,  limit_pts : list[Number] |list[int] | None = None, dynamic="animation", rotation=True, camera_pos_3D = [45, 0, 5], height3Dgraph = 2, show_stability = False, show_arrows = False, show_all_bifurcation=False, save=False, verbose = False, graph_options={"hue":200, "c_value":1, "marker_size":5}, save_options = {"path" : "", "name":"", "dpi":100, "time":10, "num_bifurcation":1}, **organisation):
         """ 
             Show the graphs corresponding to the movement of the ko
     
@@ -2212,12 +2243,13 @@ class KOSA:
                 if True, the stability of the system is shown on the energy graph (default is False)
             show_arrows : bool, optional
                 if True, the arrows showing the direction of the movement are shown on the energy graph (default is False)
-            hue : float, optional
-                hue of the color of the graphs, must be in [0, 360] (default is 270)
-            c_value : float, optional
-                value of the color of the graphs, must be in [0, 1] (default is 1)
             save : bool, optional
                 if True, the graphs are saved in the path given in the path parameter (default is False)
+            graph_options : dict, optional
+                dict of the options for the drawing of the graphs, the keys are the options and the values are the values of the options, possible options are :
+                - hue (float) : hue of the color of the graphs, must be in [0, 360] (default is 200)  
+                - c_value (float) : value of the color of the graphs, must be in [0, 1] (default is 1)      
+                - marker_size (int) : size of markers 
             save_options : dict, optional
                 dict of the options for saving the graphs, the keys are the options and the values are the values of the options, possible options are :
                 - path (str) : path where the graphs are saved, if save is True (default is "")
@@ -2251,6 +2283,10 @@ class KOSA:
         bifurcation = False
         bifurcation_index = save_options["num_bifurcation"] - 1 if "num_bifurcation" in save_options else 0
         bifurcation_curves = []
+
+        hue = graph_options["hue"] if "hue" in graph_options else 200
+        c_value = graph_options["c_value"] if "c_value" in graph_options else 1
+        marker_size = graph_options["marker_size"] if "marker_size" in graph_options else 5
 
         if len(curve) != len(x_ax):
             if len(curve[0]) == len(x_ax):
@@ -2297,13 +2333,13 @@ class KOSA:
             color_values = [c_value]
 
         # labels for the x axis, if rotation, the x axis is the total angle of the ko, otherwise, the x axis is the total height of the ko
-        x_label = r"$\varphi_{total}$ (deg)" if rotation else r"$h_{total}$ (mm)"
+        x_label = r"$\varphi_{tot}$ (deg)" if rotation else r"$h_{tot}$ (mm)"
         x_ax = rad2deg(np.array(x_ax)) if rotation else np.array(x_ax)
 
         # informations for the graphs, the function is the function to calculate the y values of the graph, if multi_line is True, the function returns a list of functions, one for each line of the graph, otherwise, the function returns a single function for the whole graph
         graph_infos = {
             "energy" : {
-                "ylabel" : r"$U(\varphi)$" if rotation else r"$U(h)$", 
+                "ylabel" : r"$U_{tot,\varphi}$" if rotation else r"$U_{tot,h}$", 
                 "title" : "Energy of the system", 
                 "function" : lambda p : self.U(p), 
                 "multi_line" : False, 
@@ -2312,8 +2348,8 @@ class KOSA:
                 },
             
             "kinematic" : {
-                "ylabel" : r"$\varphi_{total}$ (deg)" if not rotation else r"$h_{total}$ (mm)", 
-                "title" : f"Relation {"$h(\\varphi)$" if rotation else "$\\varphi(h)$"} of the system", 
+                "ylabel" : r"$\varphi_{tot}$ (deg)" if not rotation else r"$h_{tot}$ (mm)", 
+                "title" : f"Relation {"$h_{tot}(\\varphi_{tot})$" if rotation else "$\\varphi_{tot}(h_{tot})$"} of the system", 
                 "function" : lambda p : Point.sum(p).y if rotation else rad2deg(Point.sum(p).x), 
                 "multi_line" : False, 
                 "colors": [hsv_to_hex(hue/360, 1, color_value) for color_value in color_values], 
@@ -2460,13 +2496,25 @@ class KOSA:
         extremums = {graph : [-np.inf, np.inf] for graph in graphs}
 
         def plot_graph(x, graph, curve, label, tower_index = -1, curve_index = 0, segment_index = 0, bifurcation_index = 0, markers = False):
+            s_part = 0.5
             if tower_index == -1:
                 y = [graph_infos[graph]["function"](curve[curve_index + i]) for i in range(len(x))]
-                line,  = axes[graph].plot(x, y, color=graph_infos[graph]["colors"][segment_index], label=label, linestyle=("--" if bifurcation_index % 2 == 1 else "-") if not markers else "None", marker=("1" if bifurcation_index % 2 == 1 else ".") if markers else None)
+                line,  = axes[graph].plot(x, y, 
+                                        color=graph_infos[graph]["colors"][segment_index] if not show_all_bifurcation else hex_change_saturation(graph_infos[graph]["colors"][segment_index], 1 - (bifurcation_index % 2) * s_part), 
+                                        label=label, 
+                                        linestyle=("--" if bifurcation_index % 2 == 1 else "-") if not markers else "None",
+                                        marker=("+" if bifurcation_index % 2 == 1 else ".") if markers else None)
+
             else :
                 y = [graph_infos[graph]["function"][tower_index](curve[curve_index + i]) for i in range(len(x))]
-                line,  = axes[graph].plot(x, y, color=graph_infos[graph]["colors"][tower_index][segment_index], label=label, linestyle=("--" if bifurcation_index % 2 == 1 else "-") if not markers else "None", marker=("1" if bifurcation_index % 2 == 1 else ".") if markers else None)
+                line,  = axes[graph].plot(x, y, 
+                                        color=graph_infos[graph]["colors"][tower_index][segment_index] if not show_all_bifurcation else hex_change_saturation(graph_infos[graph]["colors"][tower_index][segment_index], 1 - (bifurcation_index % 2) * s_part), 
+                                        label=label, 
+                                        linestyle=("--" if bifurcation_index % 2 == 1 else "-") if not markers else "None", 
+                                        marker=("+" if bifurcation_index % 2 == 1 else ".") if markers else None)
 
+            if markers:
+                line.set_markersize(marker_size)
             max_y = max([y_i for y_i in y if not np.isnan(y_i) and not np.isinf(y_i)])
             min_y = min([y_i for y_i in y if not np.isnan(y_i) and not np.isinf(y_i)])
             if max_y > extremums[graph][0]:
@@ -2666,16 +2714,16 @@ class KOSA:
                             for j in range(len(self.ko)):
                                 for bif_ind, _ in enumerate(bifurcation_curves):
                                     # lines[0][graph][j][bif_ind].set_marker(".")
-                                    lines[0][graph][j][bif_ind].set_markersize(5)
+                                    lines[0][graph][j][bif_ind].set_markersize(marker_size)
 
                                 # lines[0][graph][j][buttons.index_selected].set_marker("*")
-                                lines[0][graph][j][buttons.index_selected].set_markersize(7)
+                                lines[0][graph][j][buttons.index_selected].set_markersize(marker_size+2)
                         else :
                             for bif_ind, _ in enumerate(bifurcation_curves):
                                 # lines[0][graph][bif_ind].set_marker(".")
-                                lines[0][graph][bif_ind].set_markersize(5)
+                                lines[0][graph][bif_ind].set_markersize(marker_size)
                             # lines[0][graph][buttons.index_selected].set_marker("*")
-                            lines[0][graph][buttons.index_selected].set_markersize(7)
+                            lines[0][graph][buttons.index_selected].set_markersize(marker_size+2)
                     return 
                 for k, graph in enumerate(graphs):
                     if limit_pts is not None:
@@ -2743,8 +2791,8 @@ class KOSA:
                             axes[graph].set_ylim(min_y - diff, max_y + diff)
 
             buttons.on_clicked(update_bifurcation)
-            # if not save:
-            update_bifurcation(f"Bif {bifurcation_index + 1}")
+            if not save:
+                update_bifurcation(f"Bif {bifurcation_index + 1}")
 
         # if abs(x_ax[0] - x_ax[-1]) > deg2rad(0.1) and rotation or abs(x_ax[0] - x_ax[-1]) > 0.5 and not rotation:
         #     frames = [ i if i < len(curve) else len(curve) - (i % len(curve) + 1) for i in range(len(curve) * 2)]
