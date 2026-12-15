@@ -975,7 +975,7 @@ class Pattern:
 		contour_col = "black"
 		n_fold_col = "purple"
 		# couleur moutain, couleur valley
-		pli_col = ["red", "blue"]
+		pli_col = ["blue", "red"]
 		width = 2
 		self._shapes = sorted(self._shapes, key=lambda x: x.z_offset if isinstance(x, DrawnShapes) else 0)
 		for shape in self._shapes :
