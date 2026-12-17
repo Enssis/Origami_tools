@@ -2,11 +2,15 @@ import os
 import json
 
 def _get_config():
-    with open(os.path.dirname(__file__) + "/config.json", "r") as f:
+    config_path = get_config_default()
+    if not os.path.exists(config_path) :
+        os.makedirs(config_path)
+        reset_config()
+    with open(config_path, "r") as f:
         return json.load(f)
 
 def _set_config(config : dict):
-    with open(os.path.dirname(__file__) + "/config.json", "w") as f:
+    with open(get_config_default(), "w") as f:
         json.dump(config, f, indent=4)
 
 def reset_config():
@@ -19,28 +23,31 @@ def reset_config():
     }
     _set_config(config)
 
+def get_config_default():
+    return os.path.join(os.path.dirname(__file__), "config.json")
+
 ## ---------------- Material path ---------------- ##
 
 def get_material_path():
     """
-        get le path du material
+        Get path to folder with material profiles parameters
     """
     config = _get_config()
     material_path = config["material_path"]
     if material_path == "":
-        material_path = os.path.dirname(__file__) + "/LaserParams/material_profiles/"
+        material_path = os.path.join(os.path.dirname(__file__), "LaserParams", "material_profiles")
         config["material_path"] = material_path
         _set_config(config)
     if not os.path.exists(material_path):
-        raise FileNotFoundError(f"Le path {material_path} n'existe pas")
+        raise FileNotFoundError(f"{material_path} does not exist")
     return material_path
 
 def set_material_path(path):
     """
-        change le path du material
+        Set path to folder with material profiles parameters
     """
     if not os.path.exists(path):
-        raise FileNotFoundError(f"Le path {path} n'existe pas")
+        raise FileNotFoundError(f"{path} does not exist")
     config = _get_config()
     if path[-1] != "/":
         path += "/"
@@ -49,7 +56,9 @@ def set_material_path(path):
     _set_config(config)
 
 def get_materials_default():
-    return os.path.dirname(__file__) + "/LaserParams/material_profiles/default.csv"
+    return os.path.join(os.path.dirname(__file__), "LaserParams","material_profiles","default.csv")
+
+
 
 
 ## ---------------- Output path ---------------- ##

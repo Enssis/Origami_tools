@@ -500,6 +500,22 @@ def gravity_spaced(v_start : Number, v_end : Number, p_grav : list[Number], num_
     return base.tolist()
 
 
+def ndimension_linspace(start_limits : list[Number], end_limits : list[Number], n_pts):
+    if len(start_limits) != len(end_limits):
+        raise ValueError(f"Start and stop length are not equals ({len(start_limits)}, {len(end_limits)})")
+
+    dim = len(start_limits)
+    result = []
+    n_vals = n_pts ** dim
+
+    for v in range(n_vals):
+        indexs = list(np.unravel_index(v, [n_pts for _ in range(dim)]))
+        result.append([start_limits[i] + (end_limits[i] - start_limits[i]) * indexs[i]/(n_pts - 1) for i in range(dim)])
+
+    return result
+
+
+
 __all__ = [
     "csv_to_latex",
     "deg2rad",

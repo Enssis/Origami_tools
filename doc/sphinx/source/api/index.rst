@@ -13,11 +13,3 @@ Origami tools API Reference
    :maxdepth: 1
 
    Utils/discretisation
-
-.. toctree::
-   :caption: Origamis
-   :maxdepth: 1
-
-   Origamis/generic_functions
-   Origamis/KO
-   Origamis/KOSA

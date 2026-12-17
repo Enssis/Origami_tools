@@ -2,9 +2,12 @@
 requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/origami_tools"]
+
 [project]
 name = "origami_tools"
-version = "0.1"
+version = "0.1.5"
 authors = [
     { name="Enssis", email="enssis@protonmail.com" },
 ]
